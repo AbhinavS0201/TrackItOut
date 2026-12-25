@@ -1,9 +1,3 @@
-// backend/src/services/fitnessService.js
-/**
- * Fitness & Workout Management Service Layer
- * Enforces strict multi-tenant user isolation, transaction safety,
- * deterministic PR recalculation, and flexible A/B/C/D rotation scheduling.
- */
 
 const pool = require('../config/db');
 const {
@@ -16,7 +10,6 @@ const {
 const {
   calculateRestingEnergy,
   calculateACSMWalkingStage,
-  calculateTreadmillProtocol,
   calculateResistanceSessionEnergy,
   calculateNeatEnergy,
   calculateTEF,
@@ -72,7 +65,7 @@ class FitnessService {
 
       // 5. Recent PRs (Last 5)
       const [recentPRs] = await conn.query(`
-        SELECT pr.*, e.name as exercise_name, e.primary_muscle, e.equipment
+        SELECT pr.*, e.name as exercise_name, e.primary_muscle, e.secondary_muscles, e.equipment
         FROM personal_records pr
         JOIN exercises e ON pr.exercise_id = e.id
         WHERE pr.user_id = ?
@@ -257,7 +250,7 @@ class FitnessService {
   }
 
   /**
-   * Get Workout Session by ID (with sets)
+   * Get Workout Session by ID (with sets & muscle summary)
    */
   static async getWorkoutSessionById(userId, sessionId) {
     const [[session]] = await pool.query(`
@@ -272,14 +265,18 @@ class FitnessService {
     }
 
     const [sets] = await pool.query(`
-      SELECT s.*, e.name as exercise_name, e.exercise_type, e.equipment, e.primary_muscle
+      SELECT s.*, e.name as exercise_name, e.exercise_type, e.equipment, e.primary_muscle, e.secondary_muscles
       FROM workout_sets s
       JOIN exercises e ON s.exercise_id = e.id
       WHERE s.workout_session_id = ?
       ORDER BY s.set_order ASC
     `, [sessionId]);
 
-    return { ...session, sets };
+    return {
+      ...session,
+      sets,
+      muscleSummary: this.summarizeSessionMuscles(sets),
+    };
   }
 
   /**
@@ -303,7 +300,6 @@ class FitnessService {
         throw new Error('Planned date is required');
       }
 
-      // If template_id provided, verify access
       if (template_id) {
         const [[tmpl]] = await conn.query(`
           SELECT id FROM workout_templates WHERE id = ? AND (user_id IS NULL OR user_id = ?)
@@ -313,7 +309,6 @@ class FitnessService {
         }
       }
 
-      // Create session
       const [sessResult] = await conn.query(`
         INSERT INTO workout_sessions (
           user_id, template_id, rotation_code, title, planned_date, actual_date,
@@ -329,12 +324,10 @@ class FitnessService {
       const sessionId = sessResult.insertId;
       const affectedExerciseIds = new Set();
 
-      // Insert sets if provided
       if (Array.isArray(sets) && sets.length > 0) {
         await this._insertWorkoutSets(conn, userId, sessionId, sets, affectedExerciseIds);
       }
 
-      // If completed, compute session aggregates and update PRs
       if (status === 'completed') {
         await this._finalizeCompletedSession(conn, userId, sessionId, affectedExerciseIds, advances_rotation, rotation_code);
       }
@@ -357,7 +350,6 @@ class FitnessService {
     await conn.beginTransaction();
 
     try {
-      // 1. Verify ownership
       const [[session]] = await conn.query(`
         SELECT * FROM workout_sessions WHERE id = ? AND user_id = ?
       `, [sessionId, userId]);
@@ -395,9 +387,7 @@ class FitnessService {
 
       const affectedExerciseIds = new Set();
 
-      // If sets are provided, replace them
       if (Array.isArray(sets)) {
-        // Collect old exercise IDs to recalculate PRs
         const [oldSets] = await conn.query(`
           SELECT DISTINCT exercise_id FROM workout_sets WHERE workout_session_id = ?
         `, [sessionId]);
@@ -413,7 +403,6 @@ class FitnessService {
         const rotCode = session.rotation_code;
         await this._finalizeCompletedSession(conn, userId, sessionId, affectedExerciseIds, advRot, rotCode);
       } else {
-        // If changed to non-completed, recalculate PRs for previously affected exercises
         for (const exId of affectedExerciseIds) {
           await recalculateExercisePRs(conn, userId, exId);
         }
@@ -445,16 +434,13 @@ class FitnessService {
         throw new Error('AUTH_FORBIDDEN_OR_NOT_FOUND: Workout session not found or unauthorized');
       }
 
-      // Collect affected exercises
       const [sets] = await conn.query(`
         SELECT DISTINCT exercise_id FROM workout_sets WHERE workout_session_id = ?
       `, [sessionId]);
       const affectedExerciseIds = sets.map(s => s.exercise_id);
 
-      // Delete session (cascade deletes sets and clears foreign keys)
       await conn.query('DELETE FROM workout_sessions WHERE id = ? AND user_id = ?', [sessionId, userId]);
 
-      // Recalculate PRs so stale PRs are never left behind
       for (const exId of affectedExerciseIds) {
         await recalculateExercisePRs(conn, userId, exId);
       }
@@ -551,11 +537,10 @@ class FitnessService {
       throw new Error('Activity date, name, MET value, and duration are required');
     }
 
-    // Fetch user latest weight
     const [wRows] = await pool.query(`
       SELECT weight_kg FROM body_metrics WHERE user_id = ? ORDER BY recorded_date DESC LIMIT 1
     `, [userId]);
-    const weightKg = wRows.length > 0 ? parseFloat(wRows[0].weight_kg) : 75.0; // fallback default weight if not yet weighed
+    const weightKg = wRows.length > 0 ? parseFloat(wRows[0].weight_kg) : 75.0;
 
     const energy = calculateNeatEnergy(met_value, duration_minutes, weightKg);
 
@@ -581,12 +566,10 @@ class FitnessService {
     const shouldRelease = !externalConn;
 
     try {
-      // 1. Fetch user biometrics
       const [[biometrics]] = await conn.query(`
         SELECT * FROM user_biometrics WHERE user_id = ?
       `, [userId]);
 
-      // 2. Fetch latest body weight on or before date
       const [wRows] = await conn.query(`
         SELECT weight_kg FROM body_metrics
         WHERE user_id = ? AND recorded_date <= ?
@@ -594,14 +577,13 @@ class FitnessService {
       `, [userId, dateStr]);
       const currentWeight = wRows.length > 0 ? parseFloat(wRows[0].weight_kg) : null;
 
-      // 3. Calculate Resting Energy Expenditure
       let reeKcal = 0;
       let bmrMethod = 'mifflin_st_jeor';
       let provenance = 'Estimated';
 
       if (currentWeight && biometrics) {
         const birthDate = biometrics.birth_date ? new Date(biometrics.birth_date) : null;
-        let ageYears = 30; // default if birth_date missing
+        let ageYears = 30;
         if (birthDate) {
           const diffMs = new Date(dateStr) - birthDate;
           ageYears = Math.floor(diffMs / (365.25 * 86400000));
@@ -621,7 +603,6 @@ class FitnessService {
         provenance = reeRes.description;
       }
 
-      // 4. Calculate Net Active Resistance Gym Energy on date
       const [gymSessions] = await conn.query(`
         SELECT duration_minutes, session_avg_met, session_net_active_kcal
         FROM workout_sessions
@@ -633,7 +614,6 @@ class FitnessService {
         gymActiveKcal += parseFloat(sess.session_net_active_kcal) || 0;
       }
 
-      // 5. Calculate Net Active Walking / Cardio Energy on date
       const [cardioSets] = await conn.query(`
         SELECT s.net_active_kcal
         FROM workout_sets s
@@ -647,7 +627,6 @@ class FitnessService {
         walkingActiveKcal += parseFloat(cSet.net_active_kcal) || 0;
       }
 
-      // 6. Calculate Net Active NEAT Energy on date
       const [neatLogs] = await conn.query(`
         SELECT net_active_kcal FROM neat_activity_logs
         WHERE user_id = ? AND activity_date = ?
@@ -658,7 +637,6 @@ class FitnessService {
         neatActiveKcal += parseFloat(nl.net_active_kcal) || 0;
       }
 
-      // 7. Calculate TEF from logged nutrition in Phase 4 meal tables
       const [meals] = await conn.query(`
         SELECT
           SUM(mfi.protein) as total_protein,
@@ -680,7 +658,6 @@ class FitnessService {
 
       const totalConsumedKcal = parseFloat(macros.total_kcal) || 0;
 
-      // 8. Synthesize TDEE
       const totalEstimatedTdee = synthesizeTDEE({
         reeKcal,
         walkingActiveKcal,
@@ -691,7 +668,6 @@ class FitnessService {
 
       const energyBalance = totalConsumedKcal - totalEstimatedTdee;
 
-      // Upsert into daily_energy_logs
       if (currentWeight) {
         await conn.query(`
           INSERT INTO daily_energy_logs (
@@ -757,9 +733,6 @@ class FitnessService {
    * Run 14–21 Day OLS Trend Calibration for User
    */
   static async getCalibratedTdee(userId, options = {}) {
-    const { windowDays = 21 } = options;
-
-    // Fetch weigh-ins within window
     const [weighIns] = await pool.query(`
       SELECT recorded_date, weight_kg
       FROM body_metrics
@@ -767,7 +740,6 @@ class FitnessService {
       ORDER BY recorded_date ASC
     `, [userId]);
 
-    // Fetch nutrition logs within window
     const [nutritionLogs] = await pool.query(`
       SELECT nl.date as log_date, SUM(mfi.calories) as total_consumed_kcal
       FROM nutrition_logs nl
@@ -778,13 +750,11 @@ class FitnessService {
       ORDER BY nl.date ASC
     `, [userId]);
 
-    const result = calibrateTDEETrend(weighIns, nutritionLogs, {
+    return calibrateTDEETrend(weighIns, nutritionLogs, {
       minWindowDays: 14,
       minWeighInCount: 6,
       minNutritionCompletenessPct: 80.0
     });
-
-    return result;
   }
 
   /**
@@ -792,7 +762,7 @@ class FitnessService {
    */
   static async getPersonalRecords(userId, exerciseId = null) {
     let query = `
-      SELECT pr.*, e.name as exercise_name, e.primary_muscle, e.equipment, e.exercise_type
+      SELECT pr.*, e.name as exercise_name, e.primary_muscle, e.secondary_muscles, e.equipment, e.exercise_type
       FROM personal_records pr
       JOIN exercises e ON pr.exercise_id = e.id
       WHERE pr.user_id = ?
@@ -813,9 +783,38 @@ class FitnessService {
   // INTERNAL HELPERS
   // ──────────────────────────────────────────────────────────────────────────
 
-  /**
-   * Validate and insert workout sets
-   */
+  static _parseMuscleList(value) {
+    if (!value) return [];
+    if (Array.isArray(value)) return value.map((v) => String(v).trim()).filter(Boolean);
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed.map((v) => String(v).trim()).filter(Boolean);
+    } catch (_) {
+      // Fall through to CSV split
+    }
+    return String(value)
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean);
+  }
+
+  static summarizeSessionMuscles(sets = []) {
+    const primary = new Set();
+    const secondary = new Set();
+
+    for (const s of sets) {
+      if (s.primary_muscle) primary.add(String(s.primary_muscle).trim());
+      for (const m of this._parseMuscleList(s.secondary_muscles)) {
+        if (!primary.has(m)) secondary.add(m);
+      }
+    }
+
+    return {
+      primary: Array.from(primary),
+      secondary: Array.from(secondary),
+    };
+  }
+
   static async _insertWorkoutSets(conn, userId, sessionId, sets, affectedExerciseIds) {
     for (let i = 0; i < sets.length; i++) {
       const s = sets[i];
@@ -823,7 +822,6 @@ class FitnessService {
         throw new Error(`Set #${i + 1} is missing exercise_id`);
       }
 
-      // Check exercise ownership
       const [[ex]] = await conn.query(`
         SELECT id, exercise_type, movement_pattern, equipment FROM exercises
         WHERE id = ? AND (user_id IS NULL OR user_id = ?)
@@ -835,7 +833,6 @@ class FitnessService {
 
       affectedExerciseIds.add(ex.id);
 
-      const isBodyweight = ex.equipment === 'bodyweight';
       const weight = s.weight_kg !== undefined ? (s.weight_kg !== null ? parseFloat(s.weight_kg) : null) : null;
       const reps = s.reps !== undefined ? (s.reps !== null ? parseInt(s.reps, 10) : null) : null;
       const addedWeight = s.added_weight_kg !== undefined ? (s.added_weight_kg !== null ? parseFloat(s.added_weight_kg) : null) : null;
@@ -844,26 +841,22 @@ class FitnessService {
       const speed = s.speed_kmh !== undefined ? (s.speed_kmh !== null ? parseFloat(s.speed_kmh) : null) : null;
       const distance = s.distance_meters !== undefined ? (s.distance_meters !== null ? parseFloat(s.distance_meters) : null) : null;
 
-      // Epley 1RM
       let calc1rm = null;
       if (weight !== null && reps !== null && reps >= 1) {
         const epley = calculateEpley1RM(weight, reps);
         calc1rm = epley.estimated1rm;
       }
 
-      // Pace
       let pace = null;
       if (duration && distance) {
         pace = calculateCardioPace(duration, distance);
       }
 
-      // Cardio ACSM energy calculation if applicable
       let netActiveKcal = null;
       let grossKcal = null;
       let acsmValid = 1;
 
       if (ex.exercise_type === 'cardio' && speed && duration) {
-        // Fetch latest weight
         const [wRows] = await conn.query(`
           SELECT weight_kg FROM body_metrics WHERE user_id = ? ORDER BY recorded_date DESC LIMIT 1
         `, [userId]);
@@ -898,11 +891,7 @@ class FitnessService {
     }
   }
 
-  /**
-   * Finalize Completed Session aggregates, PRs, and Rotation advancement
-   */
   static async _finalizeCompletedSession(conn, userId, sessionId, affectedExerciseIds, advancesRotation, rotationCode) {
-    // 1. Compute totals from sets
     const [sets] = await conn.query(`
       SELECT
         s.*, e.equipment, e.exercise_type
@@ -927,7 +916,6 @@ class FitnessService {
       }
     }
 
-    // 2. Compute session-level resistance calories
     const [[sessionData]] = await conn.query(`
       SELECT duration_minutes, session_avg_met FROM workout_sessions WHERE id = ?
     `, [sessionId]);
@@ -957,13 +945,10 @@ class FitnessService {
       resEnergy.netActiveKcal, sessionId
     ]);
 
-    // 3. Recalculate PRs for all affected exercises
     for (const exId of affectedExerciseIds) {
       await recalculateExercisePRs(conn, userId, exId);
     }
 
-    // 4. Flexible Rotation Advancement Check
-    // Advances ONLY IF advances_rotation == 1 AND session matches current rotation position!
     if (advancesRotation && rotationCode) {
       const [rotRows] = await conn.query(`
         SELECT current_position, rotation_sequence
@@ -978,9 +963,8 @@ class FitnessService {
           try { seq = JSON.parse(seq); } catch (e) { seq = ['A', 'B', 'C', 'D']; }
         }
 
-        // Only advance if completed workout code matches the current queue head!
-        if (currentPos === rotationCode) {
-          const currentIndex = seq.indexOf(currentPos);
+        const currentIndex = Array.isArray(seq) ? seq.indexOf(currentPos) : -1;
+        if (currentPos === rotationCode && currentIndex !== -1) {
           const nextIndex = (currentIndex + 1) % seq.length;
           const nextPos = seq[nextIndex];
 

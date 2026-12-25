@@ -1,0 +1,49 @@
+services:
+  # 1. TrackItOut Express Backend API
+  - type: web
+    name: trackitout-api
+    env: node
+    plan: starter
+    rootDir: backend
+    buildCommand: npm install --production
+    startCommand: node server.js
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DB_HOST
+        fromDatabase:
+          name: trackitout-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: trackitout-db
+          property: port
+      - key: DB_USER
+        fromDatabase:
+          name: trackitout-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: trackitout-db
+          property: password
+      - key: DB_NAME
+        fromDatabase:
+          name: trackitout-db
+          property: database
+      - key: DB_SSL
+        value: "true"
+      - key: CORS_ORIGIN
+        sync: false
+
+databases:
+  # 2. Managed MySQL Database
+  - name: trackitout-db
+    databaseName: expense_tracker
+    user: trackitout_admin
+    plan: starter

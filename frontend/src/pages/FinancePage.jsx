@@ -6,19 +6,13 @@ import {
   PiggyBank,
   Plus,
   Trash2,
-  Filter,
-  Calendar,
   CreditCard,
   PieChart as PieIcon,
   BarChart2,
   ArrowUpRight,
   ArrowDownRight,
   ArrowRightLeft,
-  Target,
-  Clock,
   Search,
-  CheckCircle2,
-  AlertTriangle,
   Building,
   Smartphone,
   Banknote,
@@ -29,6 +23,7 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  CartesianGrid,
   XAxis,
   YAxis,
   Tooltip,
@@ -45,10 +40,16 @@ import GlassInput from '../components/common/GlassInput';
 import GlassSelect from '../components/common/GlassSelect';
 import GlassModal from '../components/common/GlassModal';
 import GlassBadge from '../components/common/GlassBadge';
-import { CHART_PALETTE, CATEGORY_COLORS } from '../theme/colors';
+import {
+  CHART_PALETTE,
+  CATEGORY_COLORS,
+  TOOLTIP_STYLE,
+  AXIS_STYLE,
+  GRID_STYLE,
+} from '../theme/colors';
 
 export default function FinancePage() {
-  const { user, updateMonthlyBudget } = useAuth();
+  const { user } = useAuth();
 
   // Active Tab: 'overview' | 'accounts' | 'budgets' | 'goals' | 'recurring'
   const [activeTab, setActiveTab] = useState('overview');
@@ -161,21 +162,25 @@ export default function FinancePage() {
         apiClient.get('/api/v1/recurring-transactions').catch(() => ({ data: [] })),
       ]);
 
-      setAccounts(accRes.data || []);
+      const accList = accRes.data || [];
+      setAccounts(accList);
       setTransactions(Array.isArray(txnRes.data) ? txnRes.data : []);
       setSummary(sumRes.data);
       setCategoryBudgets(budRes.data || []);
       setSavingsGoals(goalRes.data || []);
       setRecurringRules(recurRes.data || []);
 
-      // Set default account selection if available
-      if (accRes.data && accRes.data.length > 0) {
-        if (!txnForm.accountId) setTxnForm((prev) => ({ ...prev, accountId: String(accRes.data[0].id) }));
-        if (!transferForm.source_account_id) setTransferForm((prev) => ({ ...prev, source_account_id: String(accRes.data[0].id) }));
-        if (!transferForm.destination_account_id && accRes.data.length > 1) {
-          setTransferForm((prev) => ({ ...prev, destination_account_id: String(accRes.data[1].id) }));
-        }
-        if (!contributeForm.account_id) setContributeForm((prev) => ({ ...prev, account_id: String(accRes.data[0].id) }));
+      if (accList.length > 0) {
+        setTxnForm((prev) => (prev.accountId ? prev : { ...prev, accountId: String(accList[0].id) }));
+        setTransferForm((prev) => ({
+          ...prev,
+          source_account_id: prev.source_account_id || String(accList[0].id),
+          destination_account_id:
+            prev.destination_account_id || (accList.length > 1 ? String(accList[1].id) : ''),
+        }));
+        setContributeForm((prev) =>
+          prev.account_id ? prev : { ...prev, account_id: String(accList[0].id) }
+        );
       }
     } catch (err) {
       console.error('Failed to load finance module data:', err);
@@ -189,8 +194,6 @@ export default function FinancePage() {
   }, [loadAllFinanceData]);
 
   // ─── ACTION HANDLERS ──────────────────────────────────────────────────────
-
-  // 1. Add Transaction
   const handleAddTransaction = async (e) => {
     e.preventDefault();
     if (!txnForm.amount || !txnForm.description) return;
@@ -212,7 +215,7 @@ export default function FinancePage() {
         description: '',
         category: 'Food',
         paymentMode: 'UPI',
-        accountId: accounts[0]?.id || '',
+        accountId: accounts[0]?.id ? String(accounts[0].id) : '',
         notes: '',
         date: new Date().toISOString().split('T')[0],
       });
@@ -222,7 +225,6 @@ export default function FinancePage() {
     }
   };
 
-  // 2. Delete Transaction
   const handleDeleteTransaction = async (id) => {
     if (!window.confirm('Delete this transaction? If linked to an account, the balance will be safely restored.')) return;
     try {
@@ -233,7 +235,6 @@ export default function FinancePage() {
     }
   };
 
-  // 3. Execute Account Transfer
   const handleTransfer = async (e) => {
     e.preventDefault();
     if (!transferForm.source_account_id || !transferForm.destination_account_id || !transferForm.amount) {
@@ -246,16 +247,16 @@ export default function FinancePage() {
     }
     try {
       await apiClient.post('/api/v1/transfers', {
-        source_account_id: parseInt(transferForm.source_account_id),
-        destination_account_id: parseInt(transferForm.destination_account_id),
+        source_account_id: parseInt(transferForm.source_account_id, 10),
+        destination_account_id: parseInt(transferForm.destination_account_id, 10),
         amount: parseFloat(transferForm.amount),
         notes: transferForm.notes,
         date: transferForm.date,
       });
       setIsTransferModalOpen(false);
       setTransferForm({
-        source_account_id: accounts[0]?.id || '',
-        destination_account_id: accounts[1]?.id || '',
+        source_account_id: accounts[0]?.id ? String(accounts[0].id) : '',
+        destination_account_id: accounts[1]?.id ? String(accounts[1].id) : '',
         amount: '',
         notes: '',
         date: new Date().toISOString().split('T')[0],
@@ -266,7 +267,6 @@ export default function FinancePage() {
     }
   };
 
-  // 4. Create Account
   const handleCreateAccount = async (e) => {
     e.preventDefault();
     if (!accountForm.name) return;
@@ -292,7 +292,6 @@ export default function FinancePage() {
     }
   };
 
-  // 5. Archive Account
   const handleArchiveAccount = async (id) => {
     if (!window.confirm('Archive this account? Historical transactions will remain preserved.')) return;
     try {
@@ -303,7 +302,6 @@ export default function FinancePage() {
     }
   };
 
-  // 6. Set Category Budget
   const handleSetCategoryBudget = async (e) => {
     e.preventDefault();
     try {
@@ -319,7 +317,6 @@ export default function FinancePage() {
     }
   };
 
-  // 7. Delete Category Budget
   const handleDeleteBudget = async (id) => {
     try {
       await apiClient.delete(`/api/v1/budgets/${id}`);
@@ -329,7 +326,6 @@ export default function FinancePage() {
     }
   };
 
-  // 8. Create Savings Goal
   const handleCreateGoal = async (e) => {
     e.preventDefault();
     try {
@@ -347,31 +343,29 @@ export default function FinancePage() {
     }
   };
 
-  // 9. Contribute to Savings Goal
   const handleContributeGoal = async (e) => {
     e.preventDefault();
     if (!selectedGoal || !contributeForm.amount) return;
     try {
       await apiClient.post(`/api/v1/savings-goals/${selectedGoal.id}/contribute`, {
-        account_id: parseInt(contributeForm.account_id),
+        account_id: parseInt(contributeForm.account_id, 10),
         amount: parseFloat(contributeForm.amount),
         notes: contributeForm.notes,
       });
       setIsContributeModalOpen(false);
       setSelectedGoal(null);
-      setContributeForm({ account_id: accounts[0]?.id || '', amount: '', notes: '' });
+      setContributeForm({ account_id: accounts[0]?.id ? String(accounts[0].id) : '', amount: '', notes: '' });
       loadAllFinanceData();
     } catch (err) {
       alert(err.response?.data?.message || 'Contribution failed');
     }
   };
 
-  // 10. Create Recurring Transaction
   const handleCreateRecurring = async (e) => {
     e.preventDefault();
     try {
       await apiClient.post('/api/v1/recurring-transactions', {
-        account_id: recurringForm.account_id ? parseInt(recurringForm.account_id) : null,
+        account_id: recurringForm.account_id ? parseInt(recurringForm.account_id, 10) : null,
         type: recurringForm.type,
         amount: parseFloat(recurringForm.amount),
         description: recurringForm.description,
@@ -386,7 +380,16 @@ export default function FinancePage() {
     }
   };
 
-  // 11. Run Recurring Processor (Idempotent)
+  const handleDeleteRecurring = async (id) => {
+    if (!window.confirm('Delete this recurring schedule? Past logged transactions will stay.')) return;
+    try {
+      await apiClient.delete(`/api/v1/recurring-transactions/${id}`);
+      loadAllFinanceData();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to delete recurring rule');
+    }
+  };
+
   const handleProcessRecurring = async () => {
     try {
       const res = await apiClient.post('/api/v1/recurring-transactions/process');
@@ -401,12 +404,13 @@ export default function FinancePage() {
   const totalIncome = parseFloat(summary?.totals?.total_income || 0);
   const totalExpense = parseFloat(summary?.totals?.total_expense || 0);
   const totalSavings = parseFloat(summary?.totals?.total_savings || totalIncome - totalExpense);
-  const totalAccountBalance = parseFloat(summary?.totals?.total_account_balance || totalSavings);
+  const totalAccountBalance =
+    summary?.totals?.total_account_balance !== undefined && summary?.totals?.total_account_balance !== null
+      ? parseFloat(summary.totals.total_account_balance)
+      : 0;
   const monthlyOverallBudget = parseFloat(user?.monthly_budget || 0);
-  const remainingOverallBudget = Math.max(0, monthlyOverallBudget - totalExpense);
   const budgetUtilization = monthlyOverallBudget > 0 ? Math.min(100, (totalExpense / monthlyOverallBudget) * 100) : 0;
 
-  // Chart Data
   const pieData = (summary?.byCategory || []).map((item, idx) => ({
     name: item.category,
     value: parseFloat(item.total),
@@ -450,22 +454,29 @@ export default function FinancePage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in">
       {/* Top Banner & Main Quick Actions */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 glass-card-gradient border border-white/15 shadow-glass-md rounded-2xl">
         <div>
-          <h2 className="text-2xl font-bold text-royal-navy tracking-tight">Personal Finance</h2>
-          <p className="text-xs text-muted-text mt-0.5">
-            Manage multi-accounts, zero-sum transfers, category budgets, savings goals & automated recurring schedules.
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="text-xs font-bold text-electric-blue uppercase tracking-wider flex items-center gap-1.5">
+              <Wallet size={13} /> Multi-Account Financial Engine
+            </span>
+            <GlassBadge variant="gradient" size="sm">Zero-Sum Ledger</GlassBadge>
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Personal Finance</h2>
+          <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl">
+            Manage multi-accounts, zero-sum atomic transfers, category budgets, savings goals & automated recurring schedules.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <GlassButton
             variant="outline"
             size="sm"
             icon={ArrowRightLeft}
             onClick={() => setIsTransferModalOpen(true)}
+            className="hover:border-electric-blue"
           >
             <span>Transfer Money</span>
           </GlassButton>
@@ -482,7 +493,6 @@ export default function FinancePage() {
             size="sm"
             icon={Plus}
             onClick={() => setIsAddTxnModalOpen(true)}
-            className="shadow-sm hover:shadow-electric-blue/30"
           >
             <span>Add Transaction</span>
           </GlassButton>
@@ -490,7 +500,7 @@ export default function FinancePage() {
       </div>
 
       {/* Module Tabs Navigation */}
-      <div className="flex items-center gap-2 border-b border-slate-200/80 pb-2 overflow-x-auto scrollbar-none">
+      <div className="flex items-center gap-2 border-b border-white/10 pb-2 overflow-x-auto scrollbar-none">
         {[
           { id: 'overview', label: 'Overview & Ledger' },
           { id: 'accounts', label: `Accounts (${accounts.length})` },
@@ -501,10 +511,10 @@ export default function FinancePage() {
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+            className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all duration-200 whitespace-nowrap cursor-pointer ${
               activeTab === tab.id
-                ? 'bg-gradient-to-r from-royal-navy to-electric-blue text-white shadow-sm'
-                : 'text-muted-text hover:text-royal-navy hover:bg-white/60'
+                ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-md shadow-emerald-500/20 border border-white/20'
+                : 'text-slate-400 hover:text-white hover:bg-white/10 border border-transparent'
             }`}
           >
             {tab.label}
@@ -519,17 +529,17 @@ export default function FinancePage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <GlassCard variant="gradient">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-muted-text uppercase tracking-wider">
+                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                   Net Balance
                 </span>
                 <div className="p-2 rounded-xl bg-electric-blue/15 text-electric-blue">
                   <Wallet size={18} />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-royal-navy tracking-tight">
+              <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                 ₹{totalAccountBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </div>
-              <div className="mt-2 text-[11px] text-muted-text flex items-center justify-between">
+              <div className="mt-2 text-[11px] text-slate-400 flex items-center justify-between">
                 <span>Across {accounts.length} active accounts</span>
                 <span className="text-electric-blue font-bold">Verified</span>
               </div>
@@ -537,17 +547,17 @@ export default function FinancePage() {
 
             <GlassCard variant="standard">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-muted-text uppercase tracking-wider">
+                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                   Total Income
                 </span>
-                <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-600">
+                <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400">
                   <TrendingUp size={18} />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 tracking-tight">
+              <div className="text-2xl sm:text-3xl font-extrabold text-emerald-400 tracking-tight">
                 ₹{totalIncome.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </div>
-              <div className="mt-2 text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+              <div className="mt-2 text-[11px] text-emerald-400 font-semibold flex items-center gap-1">
                 <ArrowUpRight size={12} />
                 <span>Earned income (transfers excluded)</span>
               </div>
@@ -555,17 +565,17 @@ export default function FinancePage() {
 
             <GlassCard variant="standard">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-muted-text uppercase tracking-wider">
+                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                   Total Expense
                 </span>
-                <div className="p-2 rounded-xl bg-rose-500/15 text-rose-500">
+                <div className="p-2 rounded-xl bg-rose-500/15 text-rose-400">
                   <TrendingDown size={18} />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-rose-600 tracking-tight">
+              <div className="text-2xl sm:text-3xl font-extrabold text-rose-400 tracking-tight">
                 ₹{totalExpense.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </div>
-              <div className="mt-2 text-[11px] text-rose-500 font-semibold flex items-center gap-1">
+              <div className="mt-2 text-[11px] text-rose-400 font-semibold flex items-center gap-1">
                 <ArrowDownRight size={12} />
                 <span>Spending (transfers excluded)</span>
               </div>
@@ -573,22 +583,22 @@ export default function FinancePage() {
 
             <GlassCard variant="highlight">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-royal-navy uppercase tracking-wider">
+                <span className="text-xs font-semibold text-white uppercase tracking-wider">
                   Monthly Savings
                 </span>
-                <div className="p-2 rounded-xl bg-aqua-teal/25 text-royal-navy">
+                <div className="p-2 rounded-xl bg-aqua-teal/25 text-white">
                   <PiggyBank size={18} />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-royal-navy tracking-tight">
+              <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                 ₹{totalSavings.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </div>
               <div className="mt-2.5">
-                <div className="flex justify-between text-[11px] font-semibold text-muted-text mb-1">
+                <div className="flex justify-between text-[11px] font-semibold text-slate-300 mb-1">
                   <span>Budget: ₹{monthlyOverallBudget.toLocaleString('en-IN')}</span>
                   <span>{budgetUtilization.toFixed(0)}% used</span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                <div className="w-full h-2 rounded-full bg-white/15 overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${
                       budgetUtilization > 90
@@ -607,7 +617,7 @@ export default function FinancePage() {
           {/* Quick Accounts Snapshot Ribbon */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-royal-navy uppercase tracking-wider">
+              <span className="text-xs font-bold text-white uppercase tracking-wider">
                 My Accounts
               </span>
               <button
@@ -621,12 +631,12 @@ export default function FinancePage() {
               {accounts.map((acc) => (
                 <div
                   key={acc.id}
-                  className="p-3.5 rounded-2xl bg-white/75 border border-slate-200/80 hover:border-electric-blue/40 shadow-sm transition"
+                  className="p-3.5 rounded-2xl bg-white/[.04] border border-white/10 hover:border-electric-blue/40 shadow-sm transition"
                 >
                   <div className="flex items-center justify-between mb-1.5">
                     <div className="flex items-center gap-2">
-                      <div className="p-1.5 rounded-lg bg-slate-100">{accountTypeIcon(acc.type)}</div>
-                      <span className="font-semibold text-xs text-royal-navy truncate max-w-[120px]">
+                      <div className="p-1.5 rounded-lg bg-white/10">{accountTypeIcon(acc.type)}</div>
+                      <span className="font-semibold text-xs text-white truncate max-w-[120px]">
                         {acc.name}
                       </span>
                     </div>
@@ -634,10 +644,10 @@ export default function FinancePage() {
                       {acc.type}
                     </GlassBadge>
                   </div>
-                  <div className="text-lg font-extrabold text-royal-navy">
+                  <div className="text-lg font-extrabold text-white">
                     ₹{parseFloat(acc.current_balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </div>
-                  <div className="text-[10px] text-muted-text mt-1 truncate">
+                  <div className="text-[10px] text-slate-400 mt-1 truncate">
                     {acc.institution_name || 'Personal Account'}
                   </div>
                 </div>
@@ -651,33 +661,34 @@ export default function FinancePage() {
               <GlassCard variant="standard" className="h-full">
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h3 className="font-bold text-royal-navy text-base">Monthly Cash Flow</h3>
-                    <p className="text-xs text-muted-text">Income vs Expense trends (Non-inflationary)</p>
+                    <h3 className="font-bold text-white text-base">Monthly Cash Flow</h3>
+                    <p className="text-xs text-slate-400">Income vs Expense trends (Non-inflationary)</p>
                   </div>
                   <BarChart2 size={18} className="text-electric-blue" />
                 </div>
-                {monthlyData.length > 0 ? (
+                {loading ? (
+                  <div className="h-64 flex items-center justify-center text-xs text-slate-400">
+                    Loading cash flow...
+                  </div>
+                ) : monthlyData.length > 0 ? (
                   <div className="h-64 sm:h-72 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={monthlyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                        <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748B' }} />
-                        <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+                        <CartesianGrid {...GRID_STYLE} vertical={false} />
+                        <XAxis dataKey="month" tick={AXIS_STYLE} axisLine={false} tickLine={false} />
+                        <YAxis tick={AXIS_STYLE} axisLine={false} tickLine={false} />
                         <Tooltip
                           formatter={(val) => `₹${val.toLocaleString('en-IN')}`}
-                          contentStyle={{
-                            backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                            borderRadius: '12px',
-                            border: '1px solid rgba(57, 127, 232, 0.2)',
-                          }}
+                          contentStyle={TOOLTIP_STYLE}
                         />
-                        <Legend wrapperStyle={{ fontSize: '12px' }} />
-                        <Bar dataKey="Income" fill="#10B981" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="Expense" fill="#F43F5E" radius={[4, 4, 0, 0]} />
+                        <Legend wrapperStyle={{ fontSize: '12px', color: '#94A3B8' }} />
+                        <Bar dataKey="Income" fill="#34D399" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="Expense" fill="#FB7185" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
                 ) : (
-                  <div className="h-64 flex items-center justify-center text-xs text-muted-text">
+                  <div className="h-64 flex items-center justify-center text-xs text-slate-400">
                     No historical trend data yet.
                   </div>
                 )}
@@ -688,8 +699,8 @@ export default function FinancePage() {
               <GlassCard variant="standard" className="h-full">
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h3 className="font-bold text-royal-navy text-base">Expense by Category</h3>
-                    <p className="text-xs text-muted-text">Spending allocation (Excluding transfers)</p>
+                    <h3 className="font-bold text-white text-base">Expense by Category</h3>
+                    <p className="text-xs text-slate-400">Spending allocation (Excluding transfers)</p>
                   </div>
                   <PieIcon size={18} className="text-electric-blue" />
                 </div>
@@ -711,13 +722,13 @@ export default function FinancePage() {
                             <Cell key={`cell-${index}`} fill={entry.fill} />
                           ))}
                         </Pie>
-                        <Tooltip formatter={(val) => `₹${val.toLocaleString('en-IN')}`} />
+                        <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(val) => `₹${val.toLocaleString('en-IN')}`} />
                         <Legend wrapperStyle={{ fontSize: '11px' }} />
                       </PieChart>
                     </ResponsiveContainer>
                   </div>
                 ) : (
-                  <div className="h-64 flex items-center justify-center text-xs text-muted-text">
+                  <div className="h-64 flex items-center justify-center text-xs text-slate-400">
                     No expense categorized yet.
                   </div>
                 )}
@@ -727,29 +738,28 @@ export default function FinancePage() {
 
           {/* Transactions Ledger with Search & Advanced Filters */}
           <GlassCard variant="standard">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200/60 mb-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/10 mb-4">
               <div>
-                <h3 className="text-lg font-bold text-royal-navy">Transaction Ledger</h3>
-                <p className="text-xs text-muted-text">Complete record of income, expenses, and internal transfers</p>
+                <h3 className="text-lg font-bold text-white">Transaction Ledger</h3>
+                <p className="text-xs text-slate-400">Complete record of income, expenses, and internal transfers</p>
               </div>
 
-              {/* Search & Filters */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative">
-                  <Search size={14} className="absolute left-2.5 top-2.5 text-muted-text" />
+                  <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
                   <input
                     type="text"
                     placeholder="Search description..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-8 pr-3 py-1.5 text-xs glass-input bg-white/80 w-44"
+                    className="pl-8 pr-3 py-1.5 text-xs glass-input bg-white/[.05] w-44"
                   />
                 </div>
 
                 <select
                   value={filterType}
                   onChange={(e) => setFilterType(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs glass-input bg-white/80"
+                  className="px-2.5 py-1.5 text-xs glass-input bg-white/[.05]"
                 >
                   <option value="">All Types</option>
                   <option value="Income">Income</option>
@@ -760,7 +770,7 @@ export default function FinancePage() {
                 <select
                   value={filterAccount}
                   onChange={(e) => setFilterAccount(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs glass-input bg-white/80"
+                  className="px-2.5 py-1.5 text-xs glass-input bg-white/[.05]"
                 >
                   <option value="">All Accounts</option>
                   {accounts.map((a) => (
@@ -773,7 +783,7 @@ export default function FinancePage() {
                 <select
                   value={filterCategory}
                   onChange={(e) => setFilterCategory(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs glass-input bg-white/80"
+                  className="px-2.5 py-1.5 text-xs glass-input bg-white/[.05]"
                 >
                   <option value="">All Categories</option>
                   {categoryOptions.map((c) => (
@@ -787,7 +797,7 @@ export default function FinancePage() {
                   type="date"
                   value={filterDate}
                   onChange={(e) => setFilterDate(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs glass-input bg-white/80"
+                  className="px-2.5 py-1.5 text-xs glass-input bg-white/[.05]"
                 />
 
                 {(filterType || filterCategory || filterAccount || filterDate || searchQuery) && (
@@ -799,7 +809,7 @@ export default function FinancePage() {
                       setFilterDate('');
                       setSearchQuery('');
                     }}
-                    className="text-xs text-rose-500 font-semibold hover:underline px-2"
+                    className="text-xs text-rose-400 font-semibold hover:underline px-2"
                   >
                     Reset
                   </button>
@@ -807,12 +817,11 @@ export default function FinancePage() {
               </div>
             </div>
 
-            {/* Transactions Table */}
             <div className="overflow-x-auto">
               {transactions.length > 0 ? (
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-slate-200/60 text-[11px] font-bold text-muted-text uppercase tracking-wider">
+                    <tr className="border-b border-white/10 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                       <th className="py-3 px-3">Date</th>
                       <th className="py-3 px-3">Account</th>
                       <th className="py-3 px-3">Description</th>
@@ -822,26 +831,26 @@ export default function FinancePage() {
                       <th className="py-3 px-3 text-center">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 text-sm">
+                  <tbody className="divide-y divide-white/10 text-sm">
                     {transactions.map((t) => {
                       const isInc = t.type === 'Income';
                       const isTransfer = t.type === 'Transfer';
                       return (
-                        <tr key={t.id} className="hover:bg-slate-50/70 transition">
-                          <td className="py-3 px-3 text-xs text-muted-text whitespace-nowrap">
+                        <tr key={t.id} className="hover:bg-white/[.03] transition">
+                          <td className="py-3 px-3 text-xs text-slate-400 whitespace-nowrap">
                             {t.txn_date ? t.txn_date.slice(0, 10) : ''}
                           </td>
-                          <td className="py-3 px-3 text-xs font-medium text-royal-navy whitespace-nowrap">
+                          <td className="py-3 px-3 text-xs font-medium text-white whitespace-nowrap">
                             <span className="flex items-center gap-1">
-                              {t.account_name || 'Primary Bank Account'}
+                              {t.account_name || 'Unlinked'}
                               {isTransfer && t.transfer_account_name && (
-                                <span className="text-muted-text">→ {t.transfer_account_name}</span>
+                                <span className="text-slate-400">→ {t.transfer_account_name}</span>
                               )}
                             </span>
                           </td>
-                          <td className="py-3 px-3 font-semibold text-royal-navy">
+                          <td className="py-3 px-3 font-semibold text-white">
                             <div>{t.description}</div>
-                            {t.notes && <div className="text-[11px] font-normal text-muted-text">{t.notes}</div>}
+                            {t.notes && <div className="text-[11px] font-normal text-slate-400">{t.notes}</div>}
                           </td>
                           <td className="py-3 px-3">
                             <GlassBadge
@@ -851,10 +860,10 @@ export default function FinancePage() {
                               {t.category || (isTransfer ? 'Transfer' : 'General')}
                             </GlassBadge>
                           </td>
-                          <td className="py-3 px-3 text-xs text-muted-text">{t.payment_mode || 'Cash'}</td>
+                          <td className="py-3 px-3 text-xs text-slate-400">{t.payment_mode || 'Cash'}</td>
                           <td
                             className={`py-3 px-3 text-right font-bold whitespace-nowrap ${
-                              isTransfer ? 'text-purple-600' : isInc ? 'text-emerald-600' : 'text-rose-600'
+                              isTransfer ? 'text-purple-400' : isInc ? 'text-emerald-400' : 'text-rose-400'
                             }`}
                           >
                             {isTransfer ? '⇄ ' : isInc ? '+' : '-'}₹
@@ -863,7 +872,7 @@ export default function FinancePage() {
                           <td className="py-3 px-3 text-center">
                             <button
                               onClick={() => handleDeleteTransaction(t.id)}
-                              className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition"
+                              className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition"
                               title="Delete transaction"
                             >
                               <Trash2 size={15} />
@@ -875,7 +884,7 @@ export default function FinancePage() {
                   </tbody>
                 </table>
               ) : (
-                <div className="py-12 text-center text-muted-text text-sm">
+                <div className="py-12 text-center text-slate-400 text-sm">
                   <p>No transactions found matching your criteria.</p>
                   <GlassButton
                     variant="outline"
@@ -898,8 +907,8 @@ export default function FinancePage() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-lg font-bold text-royal-navy">My Accounts</h3>
-              <p className="text-xs text-muted-text">Manage your bank accounts, physical cash, UPI handles, and credit cards</p>
+              <h3 className="text-lg font-bold text-white">My Accounts</h3>
+              <p className="text-xs text-slate-400">Manage your bank accounts, physical cash, UPI handles, and credit cards</p>
             </div>
             <GlassButton variant="primary" size="sm" icon={Plus} onClick={() => setIsAccountModalOpen(true)}>
               Add New Account
@@ -911,10 +920,10 @@ export default function FinancePage() {
               <GlassCard key={acc.id} variant="standard">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2.5 rounded-xl bg-slate-100">{accountTypeIcon(acc.type)}</div>
+                    <div className="p-2.5 rounded-xl bg-white/10">{accountTypeIcon(acc.type)}</div>
                     <div>
-                      <h4 className="font-bold text-sm text-royal-navy">{acc.name}</h4>
-                      <p className="text-xs text-muted-text">{acc.institution_name || acc.type}</p>
+                      <h4 className="font-bold text-sm text-white">{acc.name}</h4>
+                      <p className="text-xs text-slate-400">{acc.institution_name || acc.type}</p>
                     </div>
                   </div>
                   <GlassBadge variant={acc.type === 'Credit Card' ? 'rose' : 'blue'} size="sm">
@@ -922,9 +931,9 @@ export default function FinancePage() {
                   </GlassBadge>
                 </div>
 
-                <div className="my-3 py-2 border-y border-slate-100">
-                  <div className="text-xs text-muted-text">Current Balance</div>
-                  <div className="text-2xl font-extrabold text-royal-navy mt-0.5">
+                <div className="my-3 py-2 border-y border-white/10">
+                  <div className="text-xs text-slate-400">Current Balance</div>
+                  <div className="text-2xl font-extrabold text-white mt-0.5">
                     ₹{parseFloat(acc.current_balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </div>
                   <div className="text-[11px] text-slate-400 mt-1">
@@ -933,12 +942,12 @@ export default function FinancePage() {
                 </div>
 
                 <div className="flex items-center justify-between pt-1">
-                  <span className="text-[10px] text-emerald-600 font-bold uppercase tracking-wider">
+                  <span className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">
                     ● {acc.status}
                   </span>
                   <button
                     onClick={() => handleArchiveAccount(acc.id)}
-                    className="text-xs text-slate-400 hover:text-rose-500 transition flex items-center gap-1"
+                    className="text-xs text-slate-400 hover:text-rose-400 transition flex items-center gap-1"
                   >
                     <Archive size={13} />
                     <span>Archive</span>
@@ -955,8 +964,8 @@ export default function FinancePage() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-lg font-bold text-royal-navy">Category Budgets</h3>
-              <p className="text-xs text-muted-text">Monthly category-level spending limits with real-time utilization warnings</p>
+              <h3 className="text-lg font-bold text-white">Category Budgets</h3>
+              <p className="text-xs text-slate-400">Monthly category-level spending limits with real-time utilization warnings</p>
             </div>
             <GlassButton variant="primary" size="sm" icon={Plus} onClick={() => setIsBudgetModalOpen(true)}>
               Set Category Budget
@@ -967,20 +976,20 @@ export default function FinancePage() {
             {categoryBudgets.map((b) => (
               <GlassCard key={b.id} variant="standard">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="font-bold text-sm text-royal-navy">{b.category}</span>
+                  <span className="font-bold text-sm text-white">{b.category}</span>
                   <GlassBadge variant={b.is_overbudget ? 'rose' : b.percentage > 80 ? 'amber' : 'mint'} size="sm">
                     {b.percentage}% Used
                   </GlassBadge>
                 </div>
 
                 <div className="flex justify-between items-baseline mb-2">
-                  <span className="text-xl font-extrabold text-royal-navy">
+                  <span className="text-xl font-extrabold text-white">
                     ₹{b.spent.toLocaleString('en-IN')}
                   </span>
-                  <span className="text-xs text-muted-text">of ₹{b.amount.toLocaleString('en-IN')}</span>
+                  <span className="text-xs text-slate-400">of ₹{b.amount.toLocaleString('en-IN')}</span>
                 </div>
 
-                <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden mb-3">
+                <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden mb-3">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
                       b.is_overbudget ? 'bg-rose-500' : b.percentage > 80 ? 'bg-amber-400' : 'bg-electric-blue'
@@ -989,11 +998,11 @@ export default function FinancePage() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-muted-text pt-2 border-t border-slate-100">
+                <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-white/10">
                   <span>Remaining: ₹{b.remaining.toLocaleString('en-IN')}</span>
                   <button
                     onClick={() => handleDeleteBudget(b.id)}
-                    className="text-slate-400 hover:text-rose-500 transition"
+                    className="text-slate-400 hover:text-rose-400 transition"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -1009,8 +1018,8 @@ export default function FinancePage() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-lg font-bold text-royal-navy">Savings Goals</h3>
-              <p className="text-xs text-muted-text">Target funds for travel, emergency buffer, devices, or investments</p>
+              <h3 className="text-lg font-bold text-white">Savings Goals</h3>
+              <p className="text-xs text-slate-400">Target funds for travel, emergency buffer, devices, or investments</p>
             </div>
             <GlassButton variant="primary" size="sm" icon={Plus} onClick={() => setIsGoalModalOpen(true)}>
               New Savings Goal
@@ -1022,8 +1031,8 @@ export default function FinancePage() {
               <GlassCard key={g.id} variant="standard">
                 <div className="flex items-center justify-between mb-2">
                   <div>
-                    <h4 className="font-bold text-sm text-royal-navy">{g.name}</h4>
-                    <span className="text-xs text-muted-text">{g.category}</span>
+                    <h4 className="font-bold text-sm text-white">{g.name}</h4>
+                    <span className="text-xs text-slate-400">{g.category}</span>
                   </div>
                   <GlassBadge variant={g.status === 'Completed' ? 'mint' : 'blue'} size="sm">
                     {g.progress}%
@@ -1031,11 +1040,11 @@ export default function FinancePage() {
                 </div>
 
                 <div className="my-3">
-                  <div className="flex justify-between text-xs text-muted-text mb-1">
+                  <div className="flex justify-between text-xs text-slate-400 mb-1">
                     <span>Saved: ₹{g.current_amount.toLocaleString('en-IN')}</span>
                     <span>Target: ₹{g.target_amount.toLocaleString('en-IN')}</span>
                   </div>
-                  <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div className="w-full h-2.5 rounded-full bg-white/10 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-electric-blue to-aqua-teal transition-all duration-300"
                       style={{ width: `${Math.min(100, g.progress)}%` }}
@@ -1043,8 +1052,8 @@ export default function FinancePage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                  <span className="text-[11px] text-muted-text">
+                <div className="flex items-center justify-between pt-2 border-t border-white/10">
+                  <span className="text-[11px] text-slate-400">
                     {g.target_date ? `Due: ${g.target_date.slice(0, 10)}` : 'Open ended'}
                   </span>
                   <GlassButton
@@ -1069,8 +1078,8 @@ export default function FinancePage() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-lg font-bold text-royal-navy">Automated Recurring Transactions</h3>
-              <p className="text-xs text-muted-text">Schedules for rent, salaries, subscriptions, and recurring bills</p>
+              <h3 className="text-lg font-bold text-white">Automated Recurring Transactions</h3>
+              <p className="text-xs text-slate-400">Schedules for rent, salaries, subscriptions, and recurring bills</p>
             </div>
             <div className="flex items-center gap-2">
               <GlassButton variant="outline" size="sm" icon={RefreshCw} onClick={handleProcessRecurring}>
@@ -1086,29 +1095,39 @@ export default function FinancePage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200/60 text-[11px] font-bold text-muted-text uppercase">
+                  <tr className="border-b border-white/10 text-[11px] font-bold text-slate-400 uppercase">
                     <th className="py-3 px-3">Description</th>
                     <th className="py-3 px-3">Type</th>
                     <th className="py-3 px-3">Frequency</th>
                     <th className="py-3 px-3">Account</th>
                     <th className="py-3 px-3">Start Date</th>
                     <th className="py-3 px-3 text-right">Amount</th>
+                    <th className="py-3 px-3 text-center">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-white/10">
                   {recurringRules.map((r) => (
                     <tr key={r.id}>
-                      <td className="py-3 px-3 font-semibold text-royal-navy">{r.description}</td>
+                      <td className="py-3 px-3 font-semibold text-white">{r.description}</td>
                       <td className="py-3 px-3">
                         <GlassBadge variant={r.type === 'Income' ? 'mint' : 'rose'} size="sm">
                           {r.type}
                         </GlassBadge>
                       </td>
-                      <td className="py-3 px-3 text-xs capitalize text-muted-text">{r.frequency}</td>
-                      <td className="py-3 px-3 text-xs text-muted-text">{r.account_name || 'Primary'}</td>
-                      <td className="py-3 px-3 text-xs text-muted-text">{r.start_date.slice(0, 10)}</td>
-                      <td className="py-3 px-3 text-right font-bold text-royal-navy">
+                      <td className="py-3 px-3 text-xs capitalize text-slate-400">{r.frequency}</td>
+                      <td className="py-3 px-3 text-xs text-slate-400">{r.account_name || 'Primary'}</td>
+                      <td className="py-3 px-3 text-xs text-slate-400">{r.start_date.slice(0, 10)}</td>
+                      <td className="py-3 px-3 text-right font-bold text-white">
                         ₹{parseFloat(r.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <button
+                          onClick={() => handleDeleteRecurring(r.id)}
+                          className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition"
+                          title="Delete schedule"
+                        >
+                          <Trash2 size={14} />
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -1136,7 +1155,9 @@ export default function FinancePage() {
               type="button"
               onClick={() => setTxnForm({ ...txnForm, type: 'Expense' })}
               className={`py-2 rounded-xl text-xs font-bold transition border ${
-                txnForm.type === 'Expense' ? 'bg-rose-500 text-white border-rose-500' : 'bg-white/60 text-muted-text'
+                txnForm.type === 'Expense'
+                  ? 'bg-rose-500 text-white border-rose-500'
+                  : 'bg-white/[.05] text-slate-200 border-white/15 hover:bg-white/[.09]'
               }`}
             >
               Expense
@@ -1145,7 +1166,9 @@ export default function FinancePage() {
               type="button"
               onClick={() => setTxnForm({ ...txnForm, type: 'Income' })}
               className={`py-2 rounded-xl text-xs font-bold transition border ${
-                txnForm.type === 'Income' ? 'bg-emerald-500 text-white border-emerald-500' : 'bg-white/60 text-muted-text'
+                txnForm.type === 'Income'
+                  ? 'bg-emerald-500 text-white border-emerald-500'
+                  : 'bg-white/[.05] text-slate-200 border-white/15 hover:bg-white/[.09]'
               }`}
             >
               Income
@@ -1175,7 +1198,13 @@ export default function FinancePage() {
               label="Account"
               value={txnForm.accountId}
               onChange={(e) => setTxnForm({ ...txnForm, accountId: e.target.value })}
-              options={accounts.map((a) => ({ value: a.id, label: `${a.name} (₹${parseFloat(a.current_balance).toLocaleString('en-IN')})` }))}
+              options={[
+                { value: '', label: 'Unlinked (No account balance change)' },
+                ...accounts.map((a) => ({
+                  value: a.id,
+                  label: `${a.name} (₹${parseFloat(a.current_balance).toLocaleString('en-IN')})`,
+                })),
+              ]}
             />
 
             <GlassSelect
@@ -1209,7 +1238,7 @@ export default function FinancePage() {
             onChange={(e) => setTxnForm({ ...txnForm, notes: e.target.value })}
           />
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
             <GlassButton variant="ghost" size="sm" onClick={() => setIsAddTxnModalOpen(false)}>
               Cancel
             </GlassButton>
@@ -1220,7 +1249,7 @@ export default function FinancePage() {
         </form>
       </GlassModal>
 
-      {/* 2. Transfer Modal (Critical Zero-Sum Account-to-Account) */}
+      {/* 2. Transfer Modal */}
       <GlassModal
         isOpen={isTransferModalOpen}
         onClose={() => setIsTransferModalOpen(false)}
@@ -1233,7 +1262,10 @@ export default function FinancePage() {
               label="From Account (Source)"
               value={transferForm.source_account_id}
               onChange={(e) => setTransferForm({ ...transferForm, source_account_id: e.target.value })}
-              options={accounts.map((a) => ({ value: a.id, label: `${a.name} (₹${parseFloat(a.current_balance).toLocaleString('en-IN')})` }))}
+              options={accounts.map((a) => ({
+                value: a.id,
+                label: `${a.name} (₹${parseFloat(a.current_balance).toLocaleString('en-IN')})`,
+              }))}
               required
             />
 
@@ -1241,7 +1273,10 @@ export default function FinancePage() {
               label="To Account (Destination)"
               value={transferForm.destination_account_id}
               onChange={(e) => setTransferForm({ ...transferForm, destination_account_id: e.target.value })}
-              options={accounts.map((a) => ({ value: a.id, label: `${a.name} (₹${parseFloat(a.current_balance).toLocaleString('en-IN')})` }))}
+              options={accounts.map((a) => ({
+                value: a.id,
+                label: `${a.name} (₹${parseFloat(a.current_balance).toLocaleString('en-IN')})`,
+              }))}
               required
             />
           </div>
@@ -1271,7 +1306,7 @@ export default function FinancePage() {
             onChange={(e) => setTransferForm({ ...transferForm, notes: e.target.value })}
           />
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
             <GlassButton variant="ghost" size="sm" onClick={() => setIsTransferModalOpen(false)}>
               Cancel
             </GlassButton>
@@ -1321,7 +1356,7 @@ export default function FinancePage() {
             onChange={(e) => setAccountForm({ ...accountForm, opening_balance: e.target.value })}
           />
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
             <GlassButton variant="ghost" size="sm" onClick={() => setIsAccountModalOpen(false)}>
               Cancel
             </GlassButton>
@@ -1354,7 +1389,7 @@ export default function FinancePage() {
             onChange={(e) => setCatBudgetForm({ ...catBudgetForm, amount: e.target.value })}
             required
           />
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
             <GlassButton variant="ghost" size="sm" onClick={() => setIsBudgetModalOpen(false)}>
               Cancel
             </GlassButton>
@@ -1394,7 +1429,7 @@ export default function FinancePage() {
             value={goalForm.target_date}
             onChange={(e) => setGoalForm({ ...goalForm, target_date: e.target.value })}
           />
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
             <GlassButton variant="ghost" size="sm" onClick={() => setIsGoalModalOpen(false)}>
               Cancel
             </GlassButton>
@@ -1417,7 +1452,10 @@ export default function FinancePage() {
             label="Source Account"
             value={contributeForm.account_id}
             onChange={(e) => setContributeForm({ ...contributeForm, account_id: e.target.value })}
-            options={accounts.map((a) => ({ value: a.id, label: `${a.name} (₹${parseFloat(a.current_balance).toLocaleString('en-IN')})` }))}
+            options={accounts.map((a) => ({
+              value: a.id,
+              label: `${a.name} (₹${parseFloat(a.current_balance).toLocaleString('en-IN')})`,
+            }))}
             required
           />
           <GlassInput
@@ -1434,7 +1472,7 @@ export default function FinancePage() {
             value={contributeForm.notes}
             onChange={(e) => setContributeForm({ ...contributeForm, notes: e.target.value })}
           />
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
             <GlassButton variant="ghost" size="sm" onClick={() => setIsContributeModalOpen(false)}>
               Cancel
             </GlassButton>
@@ -1495,7 +1533,7 @@ export default function FinancePage() {
               options={accounts.map((a) => ({ value: a.id, label: a.name }))}
             />
           </div>
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
             <GlassButton variant="ghost" size="sm" onClick={() => setIsRecurringModalOpen(false)}>
               Cancel
             </GlassButton>

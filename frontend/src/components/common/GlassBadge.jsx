@@ -1,30 +1,22 @@
 import React from 'react';
 
-export default function GlassBadge({
-  children,
-  variant = 'blue',
-  size = 'md',
-  className = '',
-}) {
+export default function GlassBadge({ children, variant = 'default', className = '' }) {
   const variants = {
-    blue: 'bg-electric-blue/15 text-electric-blue border-electric-blue/30',
-    aqua: 'bg-aqua-teal/20 text-royal-navy border-aqua-teal/40',
-    lavender: 'bg-pastel-lavender/35 text-purple-900 border-pastel-lavender/60',
-    mint: 'bg-pastel-mint/35 text-emerald-900 border-pastel-mint/60',
-    rose: 'bg-rose-500/15 text-rose-700 border-rose-300/40',
-    amber: 'bg-amber-500/15 text-amber-800 border-amber-300/40',
-    neutral: 'bg-slate-200/60 text-slate-700 border-slate-300/50',
-  };
-
-  const sizes = {
-    sm: 'text-[11px] px-2 py-0.5 rounded-md font-medium',
-    md: 'text-xs px-2.5 py-1 rounded-lg font-semibold',
+    default: 'bg-white/[0.07] text-slate-200 border-white/15',
+    primary: 'bg-[#E50914]/15 text-rose-200 border-[#E50914]/35',
+    gold: 'bg-[#F5B942]/15 text-amber-200 border-[#F5B942]/35',
+    success: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30',
+    warning: 'bg-amber-500/15 text-amber-200 border-amber-400/30',
+    danger: 'bg-rose-500/15 text-rose-300 border-rose-400/30',
+    purple: 'bg-purple-500/15 text-purple-200 border-purple-400/30',
+    aqua: 'bg-teal-500/15 text-teal-200 border-teal-400/30',
+    neutral: 'bg-slate-800/80 text-slate-300 border-slate-700',
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 border backdrop-blur-sm ${variants[variant] || variants.blue} ${
-        sizes[size] || sizes.md
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border tracking-wide ${
+        variants[variant] || variants.default
       } ${className}`}
     >
       {children}

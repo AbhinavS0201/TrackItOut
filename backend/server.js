@@ -1,17 +1,67 @@
 // server.js — Express + MySQL backend for Daily Expense Tracker
 require('dotenv').config(); // ← MUST be first line
 const express    = require('express');
-const mysql      = require('mysql2/promise');
+const pool       = require('./src/config/db');
 const bcrypt     = require('bcryptjs');
 const jwt        = require('jsonwebtoken');
-const cors       = require('cors');
+const auth       = require('./src/middleware/auth');
 
-const app  = express();
-const PORT = process.env.PORT || 4000;
-const JWT_SECRET = process.env.JWT_SECRET || 'expense_tracker_secret_2024';
+const { securityHeaders, corsPolicy } = require('./src/middleware/security');
+const { authLimiter, copilotLimiter, apiLimiter } = require('./src/middleware/rateLimiter');
 
-app.use(cors({ origin: '*', credentials: false }));
-app.use(express.json());
+const app    = express();
+const PORT   = process.env.PORT || 4000;
+const isProd = process.env.NODE_ENV === 'production';
+const JWT_SECRET = process.env.JWT_SECRET || (isProd ? null : 'expense_tracker_secret_2024');
+
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET must be set in production environment');
+}
+
+// ─── PRODUCTION SECURITY & COMPLIANCE MIDDLEWARE ──────────────────────────────
+app.use(securityHeaders);
+app.use(corsPolicy);
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+// ─── HEALTH CHECK ENDPOINTS (FOR RENDER / AWS / GCP / K8S) ───────────────────
+const healthHandler = async (req, res) => {
+  try {
+    const startTime = Date.now();
+    await pool.query('SELECT 1');
+    const latencyMs = Date.now() - startTime;
+
+    res.status(200).json({
+      status: 'healthy',
+      service: 'TrackItOut Core Backend',
+      version: '2.5.0',
+      uptimeSeconds: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString(),
+      database: {
+        status: 'connected',
+        latencyMs,
+      },
+      environment: process.env.NODE_ENV || 'development',
+    });
+  } catch (err) {
+    console.error('Healthcheck DB ping failure:', err.message);
+    res.status(503).json({
+      status: 'unhealthy',
+      service: 'TrackItOut Core Backend',
+      error: 'Database connection failed',
+      timestamp: new Date().toISOString(),
+    });
+  }
+};
+
+app.get('/health', healthHandler);
+app.get('/api/health', healthHandler);
+
+// ─── RATE LIMITING GATES ──────────────────────────────────────────────────────
+app.use('/login', authLimiter);
+app.use('/register', authLimiter);
+app.use('/api/v1/copilot/chat', copilotLimiter);
+app.use('/api/v1', apiLimiter);
 
 // Mount Modular Finance API Router
 const financeRoutes = require('./src/routes/financeRoutes');
@@ -25,15 +75,13 @@ app.use('/api/v1/nutrition', nutritionRoutes);
 const fitnessRoutes = require('./src/routes/fitnessRoutes');
 app.use('/api/v1/fitness', fitnessRoutes);
 
-// ─── DB POOL ────────────────────────────────────────────────────────────────
-const pool = mysql.createPool({
-  host:     process.env.DB_HOST     || 'localhost',
-  user:     process.env.DB_USER     || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME     || 'expense_tracker',
-  waitForConnections: true,
-  connectionLimit:    10,
-});
+// Mount Modular Advanced Analytics API Router
+const analyticsRoutes = require('./src/routes/analyticsRoutes');
+app.use('/api/v1/analytics', analyticsRoutes);
+
+// Mount Modular AI Copilot API Router
+const copilotRoutes = require('./src/routes/copilotRoutes');
+app.use('/api/v1/copilot', copilotRoutes);
 
 // ─── INIT TABLES ─────────────────────────────────────────────────────────────
 async function initDB() {
@@ -66,24 +114,36 @@ async function initDB() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `);
 
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS user_habits (
+        id           INT AUTO_INCREMENT PRIMARY KEY,
+        user_id      INT NOT NULL,
+        name         VARCHAR(100) NOT NULL,
+        category     VARCHAR(50) DEFAULT 'General',
+        frequency    VARCHAR(20) DEFAULT 'Daily',
+        created_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS habit_logs (
+        id           INT AUTO_INCREMENT PRIMARY KEY,
+        user_id      INT NOT NULL,
+        habit_id     INT NOT NULL,
+        log_date     DATE NOT NULL,
+        completed    TINYINT(1) DEFAULT 1,
+        notes        VARCHAR(255),
+        created_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY unique_user_habit_date (user_id, habit_id, log_date),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (habit_id) REFERENCES user_habits(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
     console.log('✅  Database tables ready');
   } finally {
     conn.release();
-  }
-}
-
-// ─── MIDDLEWARE — verify JWT ─────────────────────────────────────────────────
-function auth(req, res, next) {
-  const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer '))
-    return res.status(401).json({ message: 'No token provided' });
-
-  try {
-    const payload = jwt.verify(header.split(' ')[1], JWT_SECRET);
-    req.userId = payload.id;
-    next();
-  } catch {
-    res.status(401).json({ message: 'Invalid or expired token' });
   }
 }
 
@@ -457,7 +517,10 @@ app.get('/summary/:userId', auth, async (req, res) => {
 
     const inc = parseFloat(totals[0].total_income || 0);
     const exp = parseFloat(totals[0].total_expense || 0);
-    const totalBal = parseFloat(accSum[0].total_account_balance || (inc - exp));
+    const totalBal =
+      accSum[0].total_account_balance !== null && accSum[0].total_account_balance !== undefined
+        ? parseFloat(accSum[0].total_account_balance)
+        : 0;
 
     res.json({
       totals: {
@@ -476,6 +539,16 @@ app.get('/summary/:userId', auth, async (req, res) => {
     console.error('Summary error:', err);
     res.status(500).json({ message: 'Server error' });
   }
+});
+
+// ─── PRODUCTION CENTRAL ERROR HANDLER ────────────────────────────────────────
+app.use((err, req, res, next) => {
+  console.error('Unhandled Server Error:', err.message);
+  res.status(err.status || 500).json({
+    success: false,
+    message: isProd ? 'An internal server error occurred.' : (err.message || 'Server error'),
+    ...(isProd ? {} : { stack: err.stack }),
+  });
 });
 
 // ─── START ────────────────────────────────────────────────────────────────────

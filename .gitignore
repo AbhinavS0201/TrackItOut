@@ -2,6 +2,9 @@
 backend/node_modules 
 frontend/node_modules 
 backend/.env 
+frontend/.env
+*.env
+*.env.local
 frontend/build 
 
 # Database backups, dumps and credentials

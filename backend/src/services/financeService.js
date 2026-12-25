@@ -75,11 +75,17 @@ class FinanceService {
 
   // ─── TRANSFERS (ATOMIC & ZERO-SUM) ────────────────────────────────────────
   async executeTransfer(userId, { source_account_id, destination_account_id, amount, date, notes }) {
+    const sourceId = parseInt(source_account_id, 10);
+    const destId = parseInt(destination_account_id, 10);
     const amt = parseFloat(amount);
+
+    if (Number.isNaN(sourceId) || Number.isNaN(destId) || sourceId <= 0 || destId <= 0) {
+      throw new Error('Valid source and destination accounts are required');
+    }
     if (isNaN(amt) || amt <= 0) {
       throw new Error('Transfer amount must be a positive number');
     }
-    if (source_account_id === destination_account_id) {
+    if (sourceId === destId) {
       throw new Error('Source and destination accounts must be different');
     }
 
@@ -90,15 +96,15 @@ class FinanceService {
       // Lock and verify both accounts belong to user
       const [accounts] = await conn.query(
         'SELECT id, name, type, current_balance FROM accounts WHERE id IN (?, ?) AND user_id = ? FOR UPDATE',
-        [source_account_id, destination_account_id, userId]
+        [sourceId, destId, userId]
       );
 
       if (accounts.length < 2) {
         throw new Error('One or both accounts were not found or do not belong to you');
       }
 
-      const source = accounts.find((a) => a.id === parseInt(source_account_id));
-      const dest = accounts.find((a) => a.id === parseInt(destination_account_id));
+      const source = accounts.find((a) => a.id === sourceId);
+      const dest = accounts.find((a) => a.id === destId);
 
       // Balance check (allow negative balance only for Credit Cards)
       if (source.type !== 'Credit Card' && parseFloat(source.current_balance) < amt) {
@@ -127,14 +133,30 @@ class FinanceService {
         [userId, source.id, dest.id, amt, description, notes || null, txnDate]
       );
 
+      // 4. Re-read post-update balances from DB so response matches committed state
+      const [updatedAccounts] = await conn.query(
+        'SELECT id, name, current_balance FROM accounts WHERE id IN (?, ?) AND user_id = ?',
+        [source.id, dest.id, userId]
+      );
+      const updatedSource = updatedAccounts.find((a) => a.id === source.id);
+      const updatedDest = updatedAccounts.find((a) => a.id === dest.id);
+
       await conn.commit();
 
       return {
         success: true,
         transaction_id: txnResult.insertId,
         amount: amt,
-        source_account: { id: source.id, name: source.name, new_balance: parseFloat(source.current_balance) - amt },
-        destination_account: { id: dest.id, name: dest.name, new_balance: parseFloat(dest.current_balance) + amt },
+        source_account: {
+          id: source.id,
+          name: source.name,
+          new_balance: parseFloat(updatedSource?.current_balance ?? 0),
+        },
+        destination_account: {
+          id: dest.id,
+          name: dest.name,
+          new_balance: parseFloat(updatedDest?.current_balance ?? 0),
+        },
       };
     } catch (err) {
       await conn.rollback();

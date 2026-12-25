@@ -10,9 +10,9 @@ export default function GlassIconButton({
   ...props
 }) {
   const sizes = {
-    sm: 'p-1.5 rounded-lg',
-    md: 'p-2 rounded-xl',
-    lg: 'p-3 rounded-2xl',
+    sm: 'p-1.5 rounded-full',
+    md: 'p-2 rounded-full',
+    lg: 'p-3 rounded-full',
   };
 
   const iconSizes = {
@@ -27,10 +27,10 @@ export default function GlassIconButton({
       title={label}
       aria-label={label}
       onClick={onClick}
-      className={`inline-flex items-center justify-center bg-white/70 hover:bg-white text-royal-navy border border-slate-200/80 shadow-sm hover:shadow-md hover:border-electric-blue/40 backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 ${sizes[size]} ${className}`}
+      className={`cinema-key text-slate-200 hover:text-white ${sizes[size] || sizes.md} ${className}`}
       {...props}
     >
-      {Icon && <Icon size={iconSizes[size]} />}
+      {Icon && <Icon size={iconSizes[size] || 18} />}
     </button>
   );
 }

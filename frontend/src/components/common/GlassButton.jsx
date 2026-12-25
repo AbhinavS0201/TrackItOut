@@ -1,15 +1,6 @@
 import React from 'react';
+import { Loader2 } from 'lucide-react';
 
-/**
- * Reusable GlassButton supporting 7 variants:
- * - primary: Royal Navy to Electric Blue solid glass
- * - secondary: Pastel blue/mint soft translucent surface
- * - gradient: Electric blue to Aqua glow gradient
- * - outline: Translucent with electric blue border
- * - ghost: Minimal hover effect, clear glass
- * - destructive: Rose/red warning glass
- * - icon: Round/square icon container
- */
 export default function GlassButton({
   children,
   variant = 'primary',
@@ -18,54 +9,57 @@ export default function GlassButton({
   iconPosition = 'left',
   loading = false,
   disabled = false,
+  fullWidth = false,
   className = '',
   onClick,
   type = 'button',
   ...props
 }) {
+  const baseClasses =
+    'relative inline-flex items-center justify-center font-semibold tracking-tight transition-all duration-200 active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none select-none cursor-pointer';
+
   const sizeClasses = {
-    sm: 'px-3 py-1.5 text-xs rounded-xl font-medium',
-    md: 'px-4 py-2 text-sm rounded-xl font-medium',
-    lg: 'px-6 py-3 text-base rounded-2xl font-semibold',
-    icon: 'p-2.5 rounded-xl',
+    sm: 'px-3.5 py-1.5 text-xs rounded-full gap-1.5',
+    md: 'px-4.5 py-2.5 text-sm rounded-2xl gap-2',
+    lg: 'px-6 py-3 text-base rounded-2xl gap-2.5',
+    icon: 'p-2.5 rounded-full',
   };
 
   const variantClasses = {
     primary:
-      'bg-gradient-to-r from-royal-navy to-electric-blue text-white shadow-md hover:shadow-lg hover:shadow-electric-blue/25 hover:-translate-y-0.5 active:translate-y-0 border border-white/20',
+      'btn-cinema-gloss bg-gradient-to-r from-[#E50914] to-[#F43F5E] hover:brightness-110 text-white border border-rose-400/35 shadow-cinema-crimson',
     secondary:
-      'bg-pastel-blue/30 hover:bg-pastel-blue/50 text-royal-navy border border-pastel-blue/60 backdrop-blur-md hover:-translate-y-0.5',
+      'bg-[#181B23] hover:bg-[#222633] text-slate-100 border border-white/12 hover:border-white/25 shadow-md',
     gradient:
-      'bg-gradient-to-r from-electric-blue via-royal-navy to-aqua-teal text-white shadow-md hover:shadow-aqua-glow hover:-translate-y-0.5 border border-white/30',
+      'btn-cinema-gloss bg-gradient-to-r from-[#E50914] via-[#F43F5E] to-[#F5B942] hover:brightness-110 text-white border border-amber-300/35 shadow-cinema-crimson',
+    gold:
+      'btn-cinema-gloss bg-gradient-to-r from-[#F5B942] to-[#F59E0B] hover:brightness-105 text-[#08090C] font-bold border border-amber-200/45 shadow-cinema-gold',
     outline:
-      'bg-white/40 hover:bg-white/80 text-royal-navy border border-electric-blue/40 hover:border-electric-blue backdrop-blur-md hover:-translate-y-0.5',
+      'bg-white/[0.03] hover:bg-white/[0.08] text-slate-200 border border-white/15 hover:border-white/30',
     ghost:
-      'bg-transparent hover:bg-slate-100/60 text-muted-text hover:text-main-text border border-transparent backdrop-blur-sm',
+      'bg-transparent hover:bg-white/[0.07] text-slate-300 hover:text-white border border-transparent',
     destructive:
-      'bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 border border-rose-300/40 hover:border-rose-400',
-    icon:
-      'bg-white/60 hover:bg-white text-royal-navy border border-slate-200/60 shadow-sm hover:shadow-md hover:-translate-y-0.5 backdrop-blur-md',
+      'btn-cinema-gloss bg-rose-600/25 hover:bg-rose-600/40 text-rose-200 border border-rose-500/40 shadow-md',
+    icon: 'cinema-key text-slate-200',
   };
-
-  const isIconOnly = variant === 'icon' || (!children && Icon);
-  const currentSize = isIconOnly ? sizeClasses.icon : (sizeClasses[size] || sizeClasses.md);
-  const currentVariant = variantClasses[variant] || variantClasses.primary;
 
   return (
     <button
       type={type}
       disabled={disabled || loading}
       onClick={onClick}
-      className={`inline-flex items-center justify-center gap-2 transition-all duration-200 select-none disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none ${currentSize} ${currentVariant} ${className}`}
+      className={`${baseClasses} ${sizeClasses[size] || sizeClasses.md} ${variantClasses[variant] || variantClasses.primary} ${
+        fullWidth ? 'w-full' : ''
+      } ${className}`}
       {...props}
     >
       {loading ? (
-        <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+        <Loader2 className="animate-spin" size={size === 'sm' ? 14 : 18} />
       ) : (
         <>
-          {Icon && iconPosition === 'left' && <Icon size={size === 'sm' ? 14 : size === 'lg' ? 20 : 16} />}
+          {Icon && iconPosition === 'left' && <Icon size={size === 'sm' ? 14 : 18} />}
           {children}
-          {Icon && iconPosition === 'right' && <Icon size={size === 'sm' ? 14 : size === 'lg' ? 20 : 16} />}
+          {Icon && iconPosition === 'right' && <Icon size={size === 'sm' ? 14 : 18} />}
         </>
       )}
     </button>

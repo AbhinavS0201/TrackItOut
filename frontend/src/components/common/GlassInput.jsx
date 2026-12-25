@@ -2,61 +2,37 @@ import React from 'react';
 
 export default function GlassInput({
   label,
-  id,
-  type = 'text',
-  placeholder,
-  value,
-  onChange,
   icon: Icon,
   error,
-  helperText,
-  required = false,
   className = '',
-  disabled = false,
+  containerClassName = '',
+  rightElement,
   ...props
 }) {
-  const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
-
   return (
-    <div className={`w-full ${className}`}>
+    <div className={`flex flex-col gap-1.5 ${containerClassName}`}>
       {label && (
-        <label
-          htmlFor={inputId}
-          className="block text-xs font-semibold text-royal-navy mb-1.5 uppercase tracking-wider"
-        >
-          {label} {required && <span className="text-rose-500">*</span>}
+        <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          {label}
         </label>
       )}
-
       <div className="relative flex items-center">
         {Icon && (
-          <div className="absolute left-3.5 text-muted-text pointer-events-none flex items-center justify-center">
+          <div className="absolute left-3.5 text-slate-400 pointer-events-none">
             <Icon size={16} />
           </div>
         )}
-
         <input
-          id={inputId}
-          type={type}
-          value={value}
-          onChange={onChange}
-          placeholder={placeholder}
-          disabled={disabled}
-          required={required}
-          className={`w-full py-2.5 text-sm glass-input text-main-text placeholder:text-slate-400 transition-all ${
-            Icon ? 'pl-10 pr-3.5' : 'px-3.5'
-          } ${error ? '!border-rose-400 !ring-rose-200' : ''} ${
-            disabled ? 'opacity-60 cursor-not-allowed bg-slate-100/50' : ''
-          }`}
+          className={`w-full glass-input px-4 py-2.5 text-sm text-white placeholder-slate-500 rounded-2xl ${
+            Icon ? 'pl-10' : ''
+          } ${rightElement ? 'pr-10' : ''} ${
+            error ? 'border-rose-500/70 focus:border-rose-500 focus:ring-rose-500/20' : ''
+          } ${className}`}
           {...props}
         />
+        {rightElement && <div className="absolute right-3">{rightElement}</div>}
       </div>
-
-      {error ? (
-        <p className="mt-1 text-xs text-rose-500 font-medium">{error}</p>
-      ) : helperText ? (
-        <p className="mt-1 text-xs text-muted-text">{helperText}</p>
-      ) : null}
+      {error && <p className="text-xs font-medium text-rose-400 mt-0.5">{error}</p>}
     </div>
   );
 }

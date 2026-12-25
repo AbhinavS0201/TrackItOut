@@ -378,49 +378,54 @@ export default function NutritionPage() {
   const waterPercent = targets.water_target_ml ? Math.min(100, Math.round(((totals.water_ml || 0) / targets.water_target_ml) * 100)) : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in">
       {/* Toast Notification */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg backdrop-blur border transition-all ${
-          toast.type === 'error' ? 'bg-rose-500/90 text-white border-rose-400' : 'bg-emerald-600/90 text-white border-emerald-400'
-        }`}>
+        <div className={`fixed top-4 right-4 z-50 px-4 py-2.5 rounded-2xl text-xs font-bold shadow-xl backdrop-blur-md border animate-slide-down transition-all ${toast.type === 'error' ? 'bg-rose-500/90 text-white border-rose-400' : 'bg-emerald-600/90 text-white border-emerald-400'
+          }`}>
           {toast.message}
         </div>
       )}
 
-      {/* Top Bar with Date Selector and Actions */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      {/* Top Banner with Date Selector and Actions */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 glass-card-gradient border border-white/90 shadow-glass-md">
         <div>
-          <h2 className="text-2xl font-bold text-royal-navy tracking-tight">Nutrition Intelligence</h2>
-          <p className="text-xs text-muted-text mt-0.5">
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="text-xs font-bold text-electric-blue uppercase tracking-wider flex items-center gap-1.5">
+              <Apple size={13} className="text-emerald-500" /> Nutritional Intelligence & Catalog
+            </span>
+            <GlassBadge variant="gradient" size="sm">USDA / Lab Verified</GlassBadge>
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Nutrition Intelligence</h2>
+          <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl">
             Log meals, verify packaging nutrition labels, and track exact macro targets with zero fabricated data.
           </p>
         </div>
 
-        {/* Date Navigator */}
-        <div className="flex items-center gap-2 bg-white/70 p-1.5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <GlassButton variant="ghost" size="sm" icon={ChevronLeft} onClick={handlePrevDay} />
-          <div className="flex items-center gap-1.5 px-2">
-            <Calendar size={14} className="text-electric-blue" />
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="text-xs font-bold text-royal-navy bg-transparent outline-none cursor-pointer"
-            />
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Date Navigator */}
+          <div className="flex items-center gap-1.5 bg-white/[.05] p-1.5 rounded-2xl border border-white/10/90 shadow-sm backdrop-blur-md">
+            <GlassButton variant="ghost" size="sm" icon={ChevronLeft} onClick={handlePrevDay} />
+            <div className="flex items-center gap-1.5 px-2">
+              <Calendar size={14} className="text-electric-blue" />
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="text-xs font-extrabold text-white bg-transparent outline-none cursor-pointer"
+              />
+            </div>
+            <GlassButton variant="ghost" size="sm" icon={ChevronRight} onClick={handleNextDay} />
+            {selectedDate !== todayStr && (
+              <button
+                onClick={() => setSelectedDate(todayStr)}
+                className="text-[11px] font-extrabold text-electric-blue hover:underline px-2 cursor-pointer"
+              >
+                Today
+              </button>
+            )}
           </div>
-          <GlassButton variant="ghost" size="sm" icon={ChevronRight} onClick={handleNextDay} />
-          {selectedDate !== todayStr && (
-            <button
-              onClick={() => setSelectedDate(todayStr)}
-              className="text-[11px] font-bold text-electric-blue hover:underline px-2"
-            >
-              Today
-            </button>
-          )}
-        </div>
 
-        <div className="flex items-center gap-2.5">
           <GlassButton
             variant="outline"
             size="sm"
@@ -437,6 +442,7 @@ export default function NutritionPage() {
               setMealType('Breakfast');
               setIsLogModalOpen(true);
             }}
+            className="shadow-sm hover:shadow-electric-blue/30"
           >
             <span>Log Meal</span>
           </GlassButton>
@@ -445,9 +451,9 @@ export default function NutritionPage() {
 
       {/* Loading & Error States */}
       {loading && !overview && (
-        <div className="p-8 text-center bg-white/40 rounded-2xl border border-slate-200/60 animate-pulse">
+        <div className="p-8 text-center bg-white/40 rounded-2xl border border-white/10 animate-pulse">
           <RefreshCw className="animate-spin text-electric-blue mx-auto mb-2" size={24} />
-          <p className="text-xs font-semibold text-royal-navy">Loading verified nutrition intelligence...</p>
+          <p className="text-xs font-semibold text-white">Loading verified nutrition intelligence...</p>
         </div>
       )}
 
@@ -466,12 +472,12 @@ export default function NutritionPage() {
       {/* Daily Macro Breakdown Cards */}
       {overview && (
         <GlassCard variant="gradient">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-200/60 mb-4">
+          <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-4">
             <div>
               <span className="text-xs font-bold text-electric-blue uppercase tracking-wider">
                 Daily Summary ({selectedDate})
               </span>
-              <h3 className="text-lg font-extrabold text-royal-navy">Macro & Calorie Intake</h3>
+              <h3 className="text-lg font-extrabold text-white">Macro & Calorie Intake</h3>
             </div>
             <GlassBadge variant="aqua" size="sm">
               Target: {targets.daily_calorie_target ? targets.daily_calorie_target.toLocaleString() : 2200} kcal
@@ -480,14 +486,14 @@ export default function NutritionPage() {
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
             {/* Calories */}
-            <div className="bg-white/80 p-3.5 rounded-2xl border border-slate-200/60 shadow-sm flex flex-col justify-between">
+            <div className="bg-white/[.05] p-3.5 rounded-2xl border border-white/10 shadow-sm flex flex-col justify-between">
               <div>
-                <div className="text-[11px] font-semibold text-muted-text">Calories</div>
+                <div className="text-[11px] font-semibold text-slate-400">Calories</div>
                 <div className="text-xl font-extrabold text-electric-blue mt-0.5">
                   {totals.calories !== null ? Math.round(totals.calories) : <span className="text-slate-400 italic">0</span>}
                 </div>
               </div>
-              <div className="mt-2 text-[10px] text-muted-text">
+              <div className="mt-2 text-[10px] text-slate-400">
                 Goal: {targets.daily_calorie_target || 2200} ({calPercent}%)
                 <div className="w-full bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
                   <div className="bg-electric-blue h-full rounded-full transition-all" style={{ width: `${calPercent}%` }} />
@@ -496,14 +502,14 @@ export default function NutritionPage() {
             </div>
 
             {/* Protein */}
-            <div className="bg-white/80 p-3.5 rounded-2xl border border-slate-200/60 shadow-sm flex flex-col justify-between">
+            <div className="bg-white/[.05] p-3.5 rounded-2xl border border-white/10 shadow-sm flex flex-col justify-between">
               <div>
-                <div className="text-[11px] font-semibold text-muted-text">Protein</div>
+                <div className="text-[11px] font-semibold text-slate-400">Protein</div>
                 <div className="text-xl font-extrabold text-emerald-600 mt-0.5">
                   {renderNutrient(totals.protein)}
                 </div>
               </div>
-              <div className="mt-2 text-[10px] text-muted-text">
+              <div className="mt-2 text-[10px] text-slate-400">
                 Goal: {targets.protein_target_g || 130}g ({pPercent}%)
                 <div className="w-full bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
                   <div className="bg-emerald-500 h-full rounded-full transition-all" style={{ width: `${pPercent}%` }} />
@@ -512,14 +518,14 @@ export default function NutritionPage() {
             </div>
 
             {/* Carbs */}
-            <div className="bg-white/80 p-3.5 rounded-2xl border border-slate-200/60 shadow-sm flex flex-col justify-between">
+            <div className="bg-white/[.05] p-3.5 rounded-2xl border border-white/10 shadow-sm flex flex-col justify-between">
               <div>
-                <div className="text-[11px] font-semibold text-muted-text">Carbohydrates</div>
+                <div className="text-[11px] font-semibold text-slate-400">Carbohydrates</div>
                 <div className="text-xl font-extrabold text-purple-700 mt-0.5">
                   {renderNutrient(totals.carbohydrates)}
                 </div>
               </div>
-              <div className="mt-2 text-[10px] text-muted-text">
+              <div className="mt-2 text-[10px] text-slate-400">
                 Goal: {targets.carbs_target_g || 240}g ({cPercent}%)
                 <div className="w-full bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
                   <div className="bg-purple-600 h-full rounded-full transition-all" style={{ width: `${cPercent}%` }} />
@@ -528,14 +534,14 @@ export default function NutritionPage() {
             </div>
 
             {/* Fats */}
-            <div className="bg-white/80 p-3.5 rounded-2xl border border-slate-200/60 shadow-sm flex flex-col justify-between">
+            <div className="bg-white/[.05] p-3.5 rounded-2xl border border-white/10 shadow-sm flex flex-col justify-between">
               <div>
-                <div className="text-[11px] font-semibold text-muted-text">Fats</div>
+                <div className="text-[11px] font-semibold text-slate-400">Fats</div>
                 <div className="text-xl font-extrabold text-amber-600 mt-0.5">
                   {renderNutrient(totals.fats)}
                 </div>
               </div>
-              <div className="mt-2 text-[10px] text-muted-text">
+              <div className="mt-2 text-[10px] text-slate-400">
                 Goal: {targets.fats_target_g || 65}g ({fPercent}%)
                 <div className="w-full bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
                   <div className="bg-amber-500 h-full rounded-full transition-all" style={{ width: `${fPercent}%` }} />
@@ -544,9 +550,9 @@ export default function NutritionPage() {
             </div>
 
             {/* Fiber (Strict NULL preservation) */}
-            <div className="bg-white/80 p-3.5 rounded-2xl border border-slate-200/60 shadow-sm flex flex-col justify-between">
+            <div className="bg-white/[.05] p-3.5 rounded-2xl border border-white/10 shadow-sm flex flex-col justify-between">
               <div>
-                <div className="text-[11px] font-semibold text-muted-text flex items-center justify-center gap-1">
+                <div className="text-[11px] font-semibold text-slate-400 flex items-center justify-center gap-1">
                   Fiber
                   {totals.fiber_missing_count > 0 && (
                     <span title="Some consumed items do not report fiber" className="text-amber-500 cursor-help">
@@ -558,23 +564,23 @@ export default function NutritionPage() {
                   {renderNutrient(totals.fiber)}
                 </div>
               </div>
-              <div className="mt-2 text-[10px] text-muted-text">
+              <div className="mt-2 text-[10px] text-slate-400">
                 Goal: {targets.fiber_target_g || 30}g
                 {totals.fiber_missing_count > 0 && <span className="block text-[9px] text-amber-600 font-medium">Partial data</span>}
               </div>
             </div>
 
             {/* Hydration */}
-            <div className="bg-white/80 p-3.5 rounded-2xl border border-slate-200/60 shadow-sm flex flex-col justify-between">
+            <div className="bg-white/[.05] p-3.5 rounded-2xl border border-white/10 shadow-sm flex flex-col justify-between">
               <div>
-                <div className="text-[11px] font-semibold text-muted-text flex items-center justify-center gap-1">
+                <div className="text-[11px] font-semibold text-slate-400 flex items-center justify-center gap-1">
                   <Droplets size={12} className="text-electric-blue" /> Water
                 </div>
                 <div className="text-xl font-extrabold text-electric-blue mt-0.5">
                   {totals.water_ml || 0} <span className="text-xs font-normal">ml</span>
                 </div>
               </div>
-              <div className="mt-2 text-[10px] text-muted-text">
+              <div className="mt-2 text-[10px] text-slate-400">
                 Goal: {targets.water_target_ml || 3000} ml ({waterPercent}%)
                 <div className="w-full bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
                   <div className="bg-cyan-500 h-full rounded-full transition-all" style={{ width: `${waterPercent}%` }} />
@@ -593,8 +599,8 @@ export default function NutritionPage() {
               <Droplets size={20} />
             </span>
             <div>
-              <h4 className="font-bold text-royal-navy text-sm">Quick Hydration Tracker</h4>
-              <p className="text-xs text-muted-text">Log water throughout the day. Target: {targets.water_target_ml || 3000} ml.</p>
+              <h4 className="font-bold text-white text-sm">Quick Hydration Tracker</h4>
+              <p className="text-xs text-slate-400">Log water throughout the day. Target: {targets.water_target_ml || 3000} ml.</p>
             </div>
           </div>
 
@@ -634,11 +640,11 @@ export default function NutritionPage() {
               <span className="p-1 rounded bg-electric-blue/20 text-electric-blue">
                 <Sparkles size={14} />
               </span>
-              <h3 className="font-bold text-royal-navy text-sm">
+              <h3 className="font-bold text-white text-sm">
                 Verified Food & Macro Intelligence
               </h3>
             </div>
-            <p className="text-xs text-muted-text mt-0.5">
+            <p className="text-xs text-slate-400 mt-0.5">
               Live catalog with deterministic conversions (BigMuscles, Pintola, Amul, USDA SR Legacy Chicken)
             </p>
           </div>
@@ -664,9 +670,9 @@ export default function NutritionPage() {
         </div>
 
         {isSearching ? (
-          <div className="py-6 text-center text-xs text-muted-text animate-pulse">Searching catalog...</div>
+          <div className="py-6 text-center text-xs text-slate-400 animate-pulse">Searching catalog...</div>
         ) : searchResults.length === 0 ? (
-          <div className="py-6 text-center text-xs text-muted-text">
+          <div className="py-6 text-center text-xs text-slate-400">
             No matching food products found. Try searching for "chicken", "whey", "oats", "paneer", or add a custom food.
           </div>
         ) : (
@@ -674,28 +680,28 @@ export default function NutritionPage() {
             {searchResults.slice(0, 8).map((p) => (
               <div
                 key={p.id}
-                className="p-3.5 rounded-2xl bg-white/85 border border-slate-200/80 hover:border-electric-blue/40 shadow-sm transition flex flex-col justify-between"
+                className="p-3.5 rounded-2xl bg-white/[.05] border border-white/10 hover:border-electric-blue/40 shadow-sm transition flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-[10px] font-bold text-royal-navy px-1.5 py-0.5 rounded bg-pastel-blue/40 truncate">
+                    <span className="text-[10px] font-bold text-white px-1.5 py-0.5 rounded bg-pastel-blue/40 truncate">
                       {p.brand_name}
                     </span>
                     {getStatusBadge(p.verification_status)}
                   </div>
-                  <h4 className="font-bold text-xs text-royal-navy mt-1.5 line-clamp-1">{p.product_name}</h4>
-                  <p className="text-[11px] text-muted-text">
+                  <h4 className="font-bold text-xs text-white mt-1.5 line-clamp-1">{p.product_name}</h4>
+                  <p className="text-[11px] text-slate-400">
                     {p.variant ? `${p.variant} • ` : ''}
                     {p.preparation_state} • {p.nutrition_basis.replace('per_', 'Per ')}
                   </p>
                   {(p.source_name || p.source_reference) && (
-                    <p className="text-[10px] text-muted-text/75 mt-0.5 truncate" title={`${p.source_name || ''} ${p.source_reference || ''}`}>
+                    <p className="text-[10px] text-slate-400/75 mt-0.5 truncate" title={`${p.source_name || ''} ${p.source_reference || ''}`}>
                       {p.source_name} {p.source_reference ? `• ${p.source_reference}` : ''}
                     </p>
                   )}
                 </div>
 
-                <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
+                <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between">
                   <div>
                     <div className="text-sm font-extrabold text-electric-blue">{p.calories !== null ? `${p.calories} kcal` : '—'}</div>
                     <div className="text-[11px] font-bold text-emerald-600">{p.protein !== null ? `${p.protein}g Protein` : '—'}</div>
@@ -718,19 +724,19 @@ export default function NutritionPage() {
 
       {/* Logged Meals Timeline */}
       <div className="space-y-4">
-        <h3 className="font-bold text-royal-navy text-base flex items-center justify-between">
+        <h3 className="font-bold text-white text-base flex items-center justify-between">
           <span>Logged Meals Timeline</span>
-          <span className="text-xs font-normal text-muted-text">Date: {selectedDate}</span>
+          <span className="text-xs font-normal text-slate-400">Date: {selectedDate}</span>
         </h3>
 
         {['Breakfast', 'Lunch', 'Dinner', 'Snacks'].map((mType) => {
           const mealList = meals[mType] || [];
           return (
             <GlassCard key={mType} variant="standard">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100 mb-3">
+              <div className="flex items-center justify-between pb-2 border-b border-white/10 mb-3">
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-royal-navy text-sm">{mType}</span>
-                  <span className="text-xs text-muted-text">
+                  <span className="font-bold text-white text-sm">{mType}</span>
+                  <span className="text-xs text-slate-400">
                     ({mealList.length} {mealList.length === 1 ? 'entry' : 'entries'})
                   </span>
                 </div>
@@ -754,15 +760,15 @@ export default function NutritionPage() {
               ) : (
                 <div className="space-y-3">
                   {mealList.map((mealEntry) => (
-                    <div key={mealEntry.id} className="p-2.5 rounded-xl bg-slate-50/60 border border-slate-100">
+                    <div key={mealEntry.id} className="p-2.5 rounded-xl bg-slate-50/60 border border-white/10">
                       {mealEntry.notes && (
-                        <p className="text-[11px] text-muted-text mb-2 italic">"{mealEntry.notes}"</p>
+                        <p className="text-[11px] text-slate-400 mb-2 italic">"{mealEntry.notes}"</p>
                       )}
                       <div className="space-y-1.5">
                         {mealEntry.items.map((item) => (
-                          <div key={item.id} className="flex items-center justify-between text-xs py-1 border-b border-slate-100/60 last:border-0">
+                          <div key={item.id} className="flex items-center justify-between text-xs py-1 border-b border-white/10/60 last:border-0">
                             <div>
-                              <span className="font-semibold text-royal-navy">{item.food_name_snapshot}</span>
+                              <span className="font-semibold text-white">{item.food_name_snapshot}</span>
                               <span className="text-slate-400 ml-1.5">({item.logged_quantity} {item.logged_unit})</span>
                               <span className="ml-2">{getStatusBadge(item.nutrient_status)}</span>
                             </div>
@@ -778,7 +784,7 @@ export default function NutritionPage() {
 
                       {/* Subtotal */}
                       {mealEntry.meal_totals && (
-                        <div className="mt-2 pt-2 border-t border-slate-200/80 flex items-center justify-between text-[11px] font-bold text-royal-navy">
+                        <div className="mt-2 pt-2 border-t border-white/10 flex items-center justify-between text-[11px] font-bold text-white">
                           <span>Subtotal:</span>
                           <span className="space-x-3 text-slate-600">
                             <span>{mealEntry.meal_totals.calories || 0} kcal</span>
@@ -827,7 +833,7 @@ export default function NutritionPage() {
 
           {/* Food Search Section */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-royal-navy">Search Food Product</label>
+            <label className="text-xs font-bold text-white">Search Food Product</label>
             <GlassInput
               placeholder="Search by product name or brand (e.g. Chicken, Pintola, Whey)..."
               icon={Search}
@@ -835,7 +841,7 @@ export default function NutritionPage() {
               onChange={(e) => setCatalogSearch(e.target.value)}
             />
             {searchResults.length > 0 && !selectedFoodForDraft && (
-              <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-md divide-y divide-slate-100">
+              <div className="max-h-40 overflow-y-auto rounded-xl border border-white/10 bg-white shadow-md divide-y divide-slate-100">
                 {searchResults.map((item) => (
                   <div
                     key={item.id}
@@ -850,8 +856,8 @@ export default function NutritionPage() {
                     className="p-2.5 hover:bg-slate-50 cursor-pointer flex items-center justify-between text-xs"
                   >
                     <div>
-                      <div className="font-bold text-royal-navy">{item.product_name} <span className="font-normal text-muted-text">({item.brand_name})</span></div>
-                      <div className="text-[10px] text-muted-text">{item.preparation_state} • {item.nutrition_basis}</div>
+                      <div className="font-bold text-white">{item.product_name} <span className="font-normal text-slate-400">({item.brand_name})</span></div>
+                      <div className="text-[10px] text-slate-400">{item.preparation_state} • {item.nutrition_basis}</div>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-electric-blue">{item.calories !== null ? `${item.calories} kcal` : '—'}</span>
@@ -865,12 +871,12 @@ export default function NutritionPage() {
 
           {/* Selected Food & Quantity Picker */}
           {selectedFoodForDraft && (
-            <div className="p-3.5 rounded-2xl bg-white/90 border border-electric-blue/40 shadow-sm space-y-3">
+            <div className="p-3.5 rounded-2xl bg-white/[.05] border border-electric-blue/40 shadow-sm space-y-3">
               <div className="flex items-start justify-between">
                 <div>
                   <span className="text-[10px] font-bold text-electric-blue uppercase">Selected Product</span>
-                  <h4 className="font-extrabold text-sm text-royal-navy">{selectedFoodForDraft.product_name}</h4>
-                  <p className="text-xs text-muted-text">{selectedFoodForDraft.brand_name} • {selectedFoodForDraft.preparation_state}</p>
+                  <h4 className="font-extrabold text-sm text-white">{selectedFoodForDraft.product_name}</h4>
+                  <p className="text-xs text-slate-400">{selectedFoodForDraft.brand_name} • {selectedFoodForDraft.preparation_state}</p>
                 </div>
                 <button
                   onClick={() => setSelectedFoodForDraft(null)}
@@ -904,7 +910,7 @@ export default function NutritionPage() {
 
               {/* Calculated Macros Preview */}
               {calculatedDraftMacro && (
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-white/10 text-xs">
                   {calculatedDraftMacro.error ? (
                     <div className="text-rose-600 flex items-center gap-1">
                       <AlertCircle size={12} /> {calculatedDraftMacro.error}
@@ -934,14 +940,14 @@ export default function NutritionPage() {
 
           {/* Items Currently in Draft */}
           {draftItems.length > 0 && (
-            <div className="space-y-2 pt-2 border-t border-slate-200">
-              <span className="text-xs font-bold text-royal-navy">Meal Items ({draftItems.length})</span>
+            <div className="space-y-2 pt-2 border-t border-white/10">
+              <span className="text-xs font-bold text-white">Meal Items ({draftItems.length})</span>
               <div className="space-y-1.5 max-h-36 overflow-y-auto">
                 {draftItems.map((item, idx) => (
-                  <div key={idx} className="p-2 rounded-xl bg-white border border-slate-200 flex items-center justify-between text-xs">
+                  <div key={idx} className="p-2 rounded-xl bg-white border border-white/10 flex items-center justify-between text-xs">
                     <div>
-                      <span className="font-bold text-royal-navy">{item.product_name}</span>
-                      <span className="text-muted-text ml-1.5">({item.logged_quantity} {item.logged_unit})</span>
+                      <span className="font-bold text-white">{item.product_name}</span>
+                      <span className="text-slate-400 ml-1.5">({item.logged_quantity} {item.logged_unit})</span>
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="font-bold text-emerald-600">{item.protein || '—'}g P</span>
@@ -966,7 +972,7 @@ export default function NutritionPage() {
             onChange={(e) => setMealNotes(e.target.value)}
           />
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
             <GlassButton variant="ghost" size="sm" onClick={() => setIsLogModalOpen(false)}>
               Cancel
             </GlassButton>
@@ -998,7 +1004,7 @@ export default function NutritionPage() {
             value={customWaterMl}
             onChange={(e) => setCustomWaterMl(e.target.value)}
           />
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+          <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
             <GlassButton variant="ghost" size="sm" onClick={() => setIsWaterModalOpen(false)}>
               Cancel
             </GlassButton>
@@ -1071,7 +1077,7 @@ export default function NutritionPage() {
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
             <GlassButton variant="ghost" size="sm" type="button" onClick={() => setIsTargetModalOpen(false)}>
               Cancel
             </GlassButton>
@@ -1170,7 +1176,7 @@ export default function NutritionPage() {
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
             <GlassButton variant="ghost" size="sm" type="button" onClick={() => setIsCustomFoodModalOpen(false)}>
               Cancel
             </GlassButton>

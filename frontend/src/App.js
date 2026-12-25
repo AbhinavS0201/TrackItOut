@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CopilotProvider } from './context/CopilotContext';
 import AppLayout from './components/layout/AppLayout';
+import CinematicIntro from './components/common/CinematicIntro';
 
 import LoginPage from './pages/LoginPage';
 import OverviewPage from './pages/OverviewPage';
@@ -44,6 +45,7 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <CopilotProvider>
+          <CinematicIntro />
           <Routes>
             <Route path="/" element={<RootRedirect />} />
             <Route path="/login" element={<LoginPage />} />

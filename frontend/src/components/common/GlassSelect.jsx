@@ -3,57 +3,43 @@ import { ChevronDown } from 'lucide-react';
 
 export default function GlassSelect({
   label,
-  id,
-  value,
-  onChange,
+  icon: Icon,
   options = [],
   error,
-  required = false,
   className = '',
-  disabled = false,
+  containerClassName = '',
+  children,
   ...props
 }) {
-  const selectId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
-
   return (
-    <div className={`w-full ${className}`}>
+    <div className={`flex flex-col gap-1.5 ${containerClassName}`}>
       {label && (
-        <label
-          htmlFor={selectId}
-          className="block text-xs font-semibold text-royal-navy mb-1.5 uppercase tracking-wider"
-        >
-          {label} {required && <span className="text-rose-500">*</span>}
+        <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          {label}
         </label>
       )}
-
       <div className="relative flex items-center">
+        {Icon && (
+          <div className="absolute left-3.5 text-slate-400 pointer-events-none z-10">
+            <Icon size={16} />
+          </div>
+        )}
         <select
-          id={selectId}
-          value={value}
-          onChange={onChange}
-          disabled={disabled}
-          required={required}
-          className={`w-full py-2.5 px-3.5 pr-10 text-sm glass-input text-main-text appearance-none bg-white/80 cursor-pointer transition-all ${
-            error ? '!border-rose-400' : ''
-          } ${disabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+          className={`w-full glass-input appearance-none px-4 py-2.5 pr-9 text-sm text-white rounded-2xl cursor-pointer ${
+            Icon ? 'pl-10' : ''
+          } ${error ? 'border-rose-500/70' : ''} ${className}`}
           {...props}
         >
-          {options.map((opt) => {
-            const val = typeof opt === 'object' ? opt.value : opt;
-            const lbl = typeof opt === 'object' ? opt.label : opt;
-            return (
-              <option key={val} value={val} className="text-main-text bg-white">
-                {lbl}
+          {children ||
+            options.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
               </option>
-            );
-          })}
+            ))}
         </select>
-        <div className="absolute right-3.5 pointer-events-none text-muted-text">
-          <ChevronDown size={16} />
-        </div>
+        <ChevronDown size={15} className="absolute right-3.5 text-slate-400 pointer-events-none" />
       </div>
-
-      {error && <p className="mt-1 text-xs text-rose-500 font-medium">{error}</p>}
+      {error && <p className="text-xs font-medium text-rose-400 mt-0.5">{error}</p>}
     </div>
   );
 }
