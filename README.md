@@ -1,242 +1,64 @@
-# 💰 Daily Expense Tracker
+# TrackItOut — Your Personal Life Copilot
 
-A full-stack personal finance management application that helps users track income, monitor expenses, manage budgets, and visualize spending patterns through an interactive dashboard.
+**Track everything. Understand yourself. Improve every day.**
 
-Built with a modern client-server architecture using React, Node.js, Express, MySQL, and real-time financial analytics.
-
----
-
-## 🌐 Live Demo
-
-**Frontend:** https://daily-expense-tracker-beta.vercel.app/
+TrackItOut is a full-stack personal life management platform that brings **finances, nutrition, fitness, analytics, and an AI copilot** together in one unified workspace. Built with React, Node.js, Express, Tailwind CSS, and MySQL.
 
 ---
 
-## 🚀 Overview
+## Core Modules
 
-Daily Expense Tracker is a web-based financial management platform designed to simplify personal budgeting and expense monitoring.
+### 1. Fitness Muscle Studio & Workout Tracker
+- **Interactive Muscle Anatomy:** Hand-traced SVG muscle highlighting locked to front/back anatomical renders with primary (crimson) and secondary (amber) targeting.
+- **Smart Auto-Framing:** Automatically crops and zooms to Head → Mid Body, Mid Body → Toes, Calves, or Full Body, and switches between Front, Back, or Side-by-Side views based on the exercise.
+- **Exercise Form Guide:** Looping exercise demonstration videos (`/exercises/<slug>.mp4`) with animated SVG motion-path fallbacks and form cues.
+- **Session & PR Tracking:** Log sets, reps, weights (`kg`/`lbs`), total volume, workout splits, and personal records.
 
-The application allows users to securely manage financial transactions, track spending habits, maintain budget goals, and gain insights through visual analytics.
+### 2. Nutrition & Macro Tracking
+- Daily calorie, protein, carb, fat, and fiber goal tracking.
+- Meal logging, food resolution, and daily intake summaries.
 
-It provides a centralized dashboard where users can monitor their complete financial activity in real time.
+### 3. Expense & Finance Management
+- Income and expense logging with categorized transaction history.
+- Monthly budget planning, utilization tracking, and real-time balance updates.
 
----
-
-## ✨ Key Features
-
-### 🔐 Secure Authentication
-
-* User Registration & Login
-* Protected Dashboard Access
-* Session-Based Authentication
-* Secure Credential Management
-
-### 💸 Expense Management
-
-* Add Income & Expense Transactions
-* Categorized Financial Records
-* Transaction History Tracking
-* Real-Time Balance Updates
-
-### 📊 Financial Analytics
-
-* Income vs Expense Visualization
-* Spending Insights
-* Budget Monitoring
-* Interactive Charts & Graphs
-
-### 🎯 Budget Planning
-
-* Monthly Budget Setup
-* Budget Utilization Tracking
-* Remaining Balance Calculation
-* Financial Goal Monitoring
-
-### 📱 Responsive User Interface
-
-* Mobile-Friendly Design
-* Modern Dashboard Layout
-* Clean User Experience
-* Fast Navigation
+### 4. AI Copilot & Analytics
+- Integrated conversational copilot with RAG, offline fallback engine, tool registry, and voice waveform UI.
+- Cross-module analytics dashboard for spending, training volume, and nutrition consistency.
 
 ---
 
-## 🏗 System Architecture
+## Tech Stack
+
+- **Frontend:** React 18, Tailwind CSS, Lucide Icons, Axios
+- **Backend:** Node.js, Express.js, RESTful APIs, Rate Limiting & Security Middleware
+- **Database:** MySQL
+- **DevOps & Deployment:** Docker (`docker-compose.yml`), Vercel (`frontend/vercel.json`), Render (`render.yaml`)
+
+---
+
+## Project Structure
 
 ```text
-Frontend (React.js)
-          │
-          ▼
-REST API (Express.js)
-          │
-          ▼
-Business Logic Layer
-          │
-          ▼
-MySQL Database
-```
-
----
-
-## 🛠 Technology Stack
-
-### Frontend
-
-* React.js
-* JavaScript (ES6+)
-* CSS3
-* Axios
-* React Hooks
-
-### Backend
-
-* Node.js
-* Express.js
-* RESTful APIs
-
-### Database
-
-* MySQL
-
-### Tools & Deployment
-
-* Git & GitHub
-* Vercel
-* Render
-* MySQL Workbench
-
----
-
-## 📂 Project Structure
-
-```text
-Daily_Expense_Tracker
-│
-├── frontend
-│   ├── src
-│   ├── components
-│   ├── pages
-│   └── services
-│
-├── backend
-│   ├── routes
-│   ├── controllers
-│   ├── database
-│   └── middleware
-│
-└── README.md
-```
-
----
-
-## 🔑 Core Functionalities
-
-### User Management
-
-* Account Creation
-* Login Authentication
-* User-Specific Financial Data
-
-### Transaction Management
-
-* Add Transactions
-* Delete Transactions
-* View Transaction History
-* Categorize Spending
-
-### Financial Dashboard
-
-* Current Balance Overview
-* Total Income Calculation
-* Total Expense Calculation
-* Budget Status Tracking
-
-### Data Persistence
-
-* Secure MySQL Storage
-* User-Based Data Retrieval
-* Persistent Financial Records
-
----
-
-## 🚀 Local Setup
-
-### Clone Repository
-
-```bash
-git clone https://github.com/AbhinavS0201/Daily_Expense_Tracker.git
-
-cd Daily_Expense_Tracker
-```
-
----
-
-### Backend Setup
-
-```bash
-cd backend
-
-npm install
-
-npm run dev
-```
-
----
-
-### Frontend Setup
-
-```bash
-cd frontend
-
-npm install
-
-npm start
-```
-
----
-
-## 🔐 Environment Variables
-
-### Backend (.env)
-
-```env
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=your_password
-DB_NAME=expense_tracker
-
-PORT=4000
-```
-
-### Frontend (.env)
-
-```env
-REACT_APP_API_URL=http://localhost:4000
-```
-
----
-
-## 📈 Future Enhancements
-
-* Export Reports (PDF/CSV)
-* Expense Categorization using AI
-* Multi-Currency Support
-* Recurring Expense Tracking
-* Email Notifications
-* Cloud Database Integration
-* Advanced Financial Analytics
-* Dark Mode Support
-
----
-
-## 👨‍💻 Author
-
-**Abhinav Rama**
-
-GitHub: https://github.com/AbhinavS0201
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License.
+TrackItOut/
+├── backend/
+│   ├── database/          # SQL schemas & migrations
+│   ├── src/
+│   │   ├── config/        # DB & environment config
+│   │   ├── controllers/   # Route controllers (finance, fitness, analytics, copilot)
+│   │   ├── middleware/    # Auth, security, rate limiting
+│   │   ├── routes/        # Express API routes
+│   │   └── services/      # Business logic, LLM & RAG services
+│   └── server.js
+├── frontend/
+│   ├── public/
+│   │   ├── anatomy/       # body-front.png, body-back.png
+│   │   └── exercises/     # Exercise demonstration clips
+│   └── src/
+│       ├── api/           # Axios API client
+│       ├── components/    # Common UI, layout, fitness studio, copilot
+│       ├── context/       # Auth & Copilot context
+│       ├── pages/         # Overview, Fitness, Nutrition, Expenses, Analytics
+│       └── theme/         # Design tokens & colors
+├── docker-compose.yml
+└── render.yaml
